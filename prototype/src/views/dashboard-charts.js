@@ -57,16 +57,17 @@ export function reviewDonut(groups) {
   let offset = 0;
   const circles = groups.filter((g) => g.count).map((group) => {
     const length = group.count / total * 100;
-    const circle = html`<circle class="donut-segment ${group.tone}" cx="90" cy="90" r="66" pathLength="100"
+    const circle = html`<circle class="donut-segment ${group.tone}" tabindex="0" role="img" aria-label="${group.label}: ${group.count}"
+      data-review-count="${group.count}" data-review-label="${group.label}" cx="90" cy="90" r="66" pathLength="100"
       stroke-dasharray="${length} ${100 - length}" stroke-dashoffset="${-offset}" transform="rotate(-90 90 90)"><title>${group.label}: ${group.count}</title></circle>`;
     offset += length;
     return circle;
   });
-  return html`<div class="review-chart"><svg class="review-donut" viewBox="0 0 180 180" role="img"
+  return html`<div class="review-chart" data-review-total="${total}"><svg class="review-donut" viewBox="0 0 180 180" role="group"
     aria-label="Cost-owner review status: ${groups.map((g) => `${g.label} ${g.count}`).join(', ')}. Total ${total} accounting lines.">
     <title>Cost-owner review status</title>${circles}<text class="donut-total" x="90" y="88" text-anchor="middle">${total}</text>
     <text class="donut-caption" x="90" y="109" text-anchor="middle">expense lines</text></svg>
-    <ul class="chart-legend">${groups.filter((g) => g.count).map((g) => html`<li><span class="legend-swatch ${g.tone}" aria-hidden="true"></span><span>${g.label}</span><strong>${g.count}</strong></li>`)}</ul></div>`;
+    <ul class="chart-legend">${groups.filter((g) => g.count).map((g) => html`<li data-review-count="${g.count}" data-review-label="${g.label}"><span class="legend-swatch ${g.tone}" aria-hidden="true"></span><span>${g.label}</span><strong>${g.count}</strong></li>`)}</ul></div>`;
 }
 
 /** Compare counts, never monetary amounts across currencies.
