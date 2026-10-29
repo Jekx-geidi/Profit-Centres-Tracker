@@ -4,3 +4,6 @@
 # Git stores all of them as LF; only checkout differs. Later lines win.
 docs/Profit_Centres_AI_Reference_Pack/** text eol=lf
 docs/Profit_Centres_AI_Reference_Pack/cost-center-and-transaction-allocation-brief.md text eol=crlf
+
+# Font files are binary: never convert line endings.
+*.woff2 binary

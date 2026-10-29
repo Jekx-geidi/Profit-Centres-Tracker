@@ -31,7 +31,7 @@ export function renderShell(state, ui, content) {
 <div class="banner" role="note"><strong>Demonstration only.</strong> Synthetic data. Actions are simulated in this tab and
   never saved or sent. The role switcher is not a sign-in and is not security.</div>
 <header class="top">
-  <div class="brand"><span class="logo" aria-hidden="true">PC</span><span>Profit Centres <span class="sub">within a unified WTW/Fiscus finance workspace (prototype)</span></span></div>
+  <div class="brand"><img class="logo" src="assets/logo.svg" alt="Geidi Profit Centres" width="120" height="48"><span class="sub">within a unified WTW/Fiscus finance workspace (prototype)</span></div>
   <form class="controls" data-form="context" aria-label="Demonstration context">
     <label>Demo role (not a sign-in)
       <select name="role" data-action="set-role">${Object.entries(ROLES).map(([key, r]) =>
