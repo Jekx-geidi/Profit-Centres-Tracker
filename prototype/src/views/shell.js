@@ -33,8 +33,9 @@ export function renderShell(state, ui, content) {
 <a class="skip" href="#main">Skip to content</a>
 <div class="banner" role="note"><strong>Demonstration only.</strong> Synthetic data. Actions are simulated in this tab and
   never saved or sent. The role switcher is not a sign-in and is not security.</div>
-<header class="top">
-  <div class="brand"><img class="logo logo-light" src="assets/profit-centres-logo-russo.svg" alt="Geidi Profit Centres" width="744" height="256"><img class="logo logo-dark" src="assets/profit-centres-logo-russo-dark.svg" alt="Geidi Profit Centres" width="744" height="256"></div>
+<header class="top" data-nav-open="${ui.navOpen ? "true" : "false"}">
+  <div class="brand"><button type="button" class="menu-toggle" data-action="toggle-nav" aria-expanded="${ui.navOpen ? "true" : "false"}"
+    aria-controls="main-nav" aria-label="Toggle navigation" title="${ui.navOpen ? "Close navigation" : "Open navigation"}">${icon("hamburger-menu")}</button><img class="logo logo-light" src="assets/profit-centres-logo-russo.svg" alt="Geidi Profit Centres" width="744" height="256"><img class="logo logo-dark" src="assets/profit-centres-logo-russo-dark.svg" alt="Geidi Profit Centres" width="744" height="256"></div>
   <div class="header-actions">
   <form class="controls" data-form="context" aria-label="Demonstration context">
     <label>Demo role (not a sign-in)
@@ -52,8 +53,6 @@ export function renderShell(state, ui, content) {
 </header>
 <div class="layout">
   <nav class="side" aria-label="Main">
-    <button type="button" class="menu-toggle" data-action="toggle-nav" aria-expanded="${ui.navOpen ? "true" : "false"}"
-      aria-controls="main-nav">${icon("hamburger-menu")}<span>Menu</span></button>
     <ul id="main-nav" class="${ui.navOpen ? "open" : ""}">${ROUTES.map(([route, label]) => html`<li><a href="#/${route}"
       ${ui.route === route ? html`aria-current="page"` : ""}>${icon(ROUTE_ICONS[route])}<span>${label}</span></a></li>`)}</ul>
     <a class="design-credits" href="credits.html">Design credits</a>
