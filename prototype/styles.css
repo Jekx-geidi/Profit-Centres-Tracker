@@ -252,7 +252,17 @@ dialog::backdrop { background: rgba(20, 32, 46, .45); }
 .chart-baseline { stroke: var(--control-line); }
 .chart-axis { font-family: inherit; font-size: 12px; fill: var(--muted); }
 .trend-line { fill: none; stroke: var(--chart-blue); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.trend-area { fill: var(--chart-blue); fill-opacity: .16; pointer-events: none; }
 .trend-point { fill: var(--card); stroke: var(--chart-blue); stroke-width: 2.5; }
+.trend-sample { outline: none; }
+.trend-hit { fill: transparent; }
+.trend-guide { stroke: var(--chart-blue); stroke-dasharray: 3 4; opacity: .5; display: none; pointer-events: none; }
+.trend-tooltip { display: none; pointer-events: none; font-family: inherit; }
+.trend-tooltip rect { fill: var(--navy); stroke: var(--chart-blue); stroke-width: 1; filter: drop-shadow(0 4px 6px #0003); }
+.trend-tooltip-month { fill: #c7ddeb; font-size: 11px; }
+.trend-tooltip-value { fill: #fff; font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.trend-sample.is-active .trend-tooltip, .trend-sample.is-active .trend-guide { display: block; }
+.trend-sample.is-active .trend-point { fill: var(--orange); stroke: var(--navy); r: 6; }
 .chart-values { margin-top: 10px; }
 .chart-values summary { font-size: 11px; min-height: 32px; padding: 8px 0; }
 .chart-values dl { font-size: 11px; margin: 8px 0; font-variant-numeric: tabular-nums; }
@@ -260,8 +270,19 @@ dialog::backdrop { background: rgba(20, 32, 46, .45); }
 .chart-values dd { margin: 0; font-weight: 750; }
 .panel-note { border-top: 1px solid var(--line); padding-top: 12px; margin: 14px 0 0; font-size: 11px; color: var(--muted); }
 .review-chart { display: grid; justify-items: center; gap: 16px; }
-.review-donut { display: block; width: 170px; height: 170px; }
+.review-donut { display: block; width: 100%; max-width: 480px; height: auto; }
+.donut-connector { fill: none; stroke: currentColor; stroke-width: 1.25; }
+.donut-label-name { fill: var(--ink); font-size: 14px; font-weight: 750; }
+.donut-label-value { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.donut-external-label.navy { color: var(--chart-navy); }
+.donut-external-label.blue { color: var(--chart-blue); }
+.donut-external-label.orange { color: var(--orange); }
+.donut-external-label.orange-outline { color: var(--chart-queried); }
+.donut-external-label.navy-outline { color: var(--chart-rejected); }
+.donut-external-label.muted { color: var(--chart-muted); }
 .donut-segment { fill: none; stroke-width: 18; }
+.donut-segment:focus { outline: none; }
+.donut-segment:hover, .donut-segment:focus-visible { stroke-width: 22; }
 .donut-total { fill: var(--ink); font-size: 32px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .donut-caption { fill: var(--muted); font-size: 11px; }
 .donut-segment.navy { stroke: var(--chart-navy); }
@@ -305,7 +326,7 @@ dialog::backdrop { background: rgba(20, 32, 46, .45); }
 @media (max-width: 1200px) {
   .dashboard-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dashboard-analysis { grid-template-columns: minmax(0, 1fr); }
-  .review-chart { grid-template-columns: 170px 1fr; align-items: center; gap: 30px; }
+  .review-chart { grid-template-columns: 1fr; align-items: center; }
   .dashboard-secondary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 600px) {

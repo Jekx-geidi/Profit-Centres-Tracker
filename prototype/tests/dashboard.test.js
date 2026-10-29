@@ -34,6 +34,11 @@ test("missing chart data is unavailable and gaps are not drawn as zero", () => {
   const path = /class="trend-line" d="([^"]+)"/.exec(html)[1];
   assert.equal((path.match(/M/g) || []).length, 2);
   assert.doesNotMatch(path, /L|NaN|Infinity/);
+  const area = /class="trend-area" d="([^"]+)"/.exec(html)?.[1];
+  assert.ok(area, "Expense trends include a shaded area");
+  assert.equal((area.match(/M/g) || []).length, 2, "Missing months also break the shaded area");
+  assert.equal((area.match(/Z/g) || []).length, 2, "Each available run closes to its own baseline");
+  assert.doesNotMatch(area, /NaN|Infinity/);
   data.runs = [];
   const empty = renderDashboard(stateAs("finance", undefined, data)).value;
   assert.match(empty, /No accounting lines to review for this month/);

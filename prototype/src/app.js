@@ -4,6 +4,7 @@
 import { SyntheticProvider } from "./data/provider.js";
 import { esc, html } from "./html.js";
 import { bindReviewCharts } from "./review-chart.js";
+import { bindTrendCharts } from "./trend-chart.js";
 import * as store from "./store.js";
 import { renderDashboard } from "./views/dashboard.js";
 import { renderExceptions } from "./views/exceptions.js";
@@ -15,6 +16,7 @@ import { ROUTES, renderShell } from "./views/shell.js";
 
 const root = /** @type {HTMLElement} */ (document.getElementById("app"));
 bindReviewCharts(root);
+bindTrendCharts(root);
 const dialog = /** @type {HTMLDialogElement} */ (document.getElementById("dialog"));
 /** @type {import("./store.js").State} */
 let state;
