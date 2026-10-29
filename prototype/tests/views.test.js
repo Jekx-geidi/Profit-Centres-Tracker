@@ -131,7 +131,7 @@ test("navigation is responsive and states the current page", () => {
   const closed = shell(s, "register");
   assert.match(closed, /class="menu-toggle"[^>]*aria-expanded="false"[^>]*aria-controls="main-nav"/);
   assert.match(closed, /<ul id="main-nav" class="">/);
-  assert.match(closed, /<a href="#\/register"\s+aria-current="page">Expense register<\/a>/);
+  assert.match(closed, /<a href="#\/register"\s+aria-current="page"><svg[^>]+aria-hidden="true"[\s\S]*?<span>Expense register<\/span><\/a>/);
   assert.equal(count(closed, 'aria-current="page"'), 1);
   const open = shell(s, "register", true);
   assert.match(open, /aria-expanded="true"/);

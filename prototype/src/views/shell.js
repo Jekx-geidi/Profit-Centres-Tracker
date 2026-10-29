@@ -2,6 +2,9 @@
 import { html } from "../html.js";
 import { ROLES } from "../roles.js";
 import { person } from "./ui.js";
+import { icon } from "./icons.js";
+
+const ROUTE_ICONS = { dashboard: "widget-2", register: "bill-list", review: "checklist", exceptions: "danger-triangle", mappings: "buildings-2", report: "chart-square" };
 
 export const ROUTES = [
   ["dashboard", "Dashboard"],
@@ -31,7 +34,7 @@ export function renderShell(state, ui, content) {
 <div class="banner" role="note"><strong>Demonstration only.</strong> Synthetic data. Actions are simulated in this tab and
   never saved or sent. The role switcher is not a sign-in and is not security.</div>
 <header class="top">
-  <div class="brand"><img class="logo" src="assets/logo.svg" alt="Geidi Profit Centres" width="120" height="48"><span class="sub">within a unified WTW/Fiscus finance workspace (prototype)</span></div>
+  <div class="brand"><img class="logo" src="assets/profit-centres-logo.svg" alt="Geidi Profit Centres" width="744" height="256"><span class="sub">within a unified WTW/Fiscus finance workspace (prototype)</span></div>
   <form class="controls" data-form="context" aria-label="Demonstration context">
     <label>Demo role (not a sign-in)
       <select name="role" data-action="set-role">${Object.entries(ROLES).map(([key, r]) =>
@@ -47,9 +50,10 @@ export function renderShell(state, ui, content) {
 <div class="layout">
   <nav class="side" aria-label="Main">
     <button type="button" class="menu-toggle" data-action="toggle-nav" aria-expanded="${ui.navOpen ? "true" : "false"}"
-      aria-controls="main-nav">Menu</button>
+      aria-controls="main-nav">${icon("hamburger-menu")}<span>Menu</span></button>
     <ul id="main-nav" class="${ui.navOpen ? "open" : ""}">${ROUTES.map(([route, label]) => html`<li><a href="#/${route}"
-      ${ui.route === route ? html`aria-current="page"` : ""}>${label}</a></li>`)}</ul>
+      ${ui.route === route ? html`aria-current="page"` : ""}>${icon(ROUTE_ICONS[route])}<span>${label}</span></a></li>`)}</ul>
+    <a class="design-credits" href="credits.html">Design credits</a>
   </nav>
   <main id="main" tabindex="-1">
     <div class="page-head"><h1>${title}</h1><p class="sub">${periodLabel(state.period)} · viewing as

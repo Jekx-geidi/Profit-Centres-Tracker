@@ -6,6 +6,7 @@ import { periodLines, statusOf } from "./common.js";
 import { countBars, coverageMeter, expenseTrends, reviewDonut } from "./dashboard-charts.js";
 import { EXCEPTION_VIEWS } from "./exceptions.js";
 import { currencyTotals, pill, table } from "./ui.js";
+import { icon } from "./icons.js";
 
 /** @param {import("../store.js").State} state */
 export function renderDashboard(state) {
@@ -35,21 +36,21 @@ export function renderDashboard(state) {
   return html`
 <div class="dashboard">
   <div class="dashboard-metrics">
-    <section class="metric expense-metric" aria-labelledby="c-exp"><h2 id="c-exp">Accounting expenses</h2>
+    <section class="metric expense-metric" aria-labelledby="c-exp"><h2 id="c-exp">${icon("wallet-money")}<span>Accounting expenses</span></h2>
       ${currencyTotals(lines)}<p>Selected month · each currency kept separate</p><a href="#/register">View expense register</a>
     </section>
-    <section class="metric" aria-labelledby="c-own"><h2 id="c-own">Ownership coverage</h2>
+    <section class="metric" aria-labelledby="c-own"><h2 id="c-own">${icon("user-check-rounded")}<span>Ownership coverage</span></h2>
       <p class="metric-value ${c.total ? "" : "metric-unavailable"}">${pct(c.owned)}</p>${coverageMeter(c.owned, c.total, "Ownership coverage")}
       <p class="metric-description">${c.owned} of ${c.total} lines have an owner</p>
       <span class="metric-foot">${c.total - c.owned} without an accountable owner</span>
     </section>
-    <section class="metric" aria-labelledby="c-pend"><h2 id="c-pend">Pending cost-owner reviews</h2>
+    <section class="metric" aria-labelledby="c-pend"><h2 id="c-pend">${icon("checklist")}<span>Pending cost-owner reviews</span></h2>
       <p class="metric-value">${awaiting}<span class="metric-unit">lines</span></p>
       <p class="metric-description">Awaiting a decision or clarification</p>
       <a class="metric-foot" href="#/review">Open the review workspace</a>
       ${hidden ? html`<p class="note">${hidden} more are not visible to your role.</p>` : ""}
     </section>
-    <section class="metric exception-metric" aria-labelledby="c-exc"><h2 id="c-exc">Open exceptions</h2>
+    <section class="metric exception-metric" aria-labelledby="c-exc"><h2 id="c-exc">${icon("danger-triangle")}<span>Open exceptions</span></h2>
       <p class="metric-value">${open.length}<span class="metric-unit">items</span></p>
       <p class="metric-description">Across the full exception queue</p><a class="metric-foot" href="#/exceptions">See every exception</a>
     </section>
