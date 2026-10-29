@@ -37,6 +37,10 @@ export function renderDashboard(state) {
 <div class="dashboard">
   <div class="dashboard-metrics">
     <section class="metric expense-metric" aria-labelledby="c-exp"><h2 id="c-exp">${icon("wallet-money")}<span>Accounting expenses</span></h2>
+      <svg class="expense-card-art" viewBox="0 0 256 256" fill="none" aria-hidden="true" focusable="false">
+        <path fill="currentColor" fill-rule="evenodd" d="M40 32H168A48 48 0 0 1 216 80V128A48 48 0 0 1 168 176H88V224H40ZM88 72V136H160A16 16 0 0 0 176 120V88A16 16 0 0 0 160 72Z"/>
+        <path fill="currentColor" d="M116 88H148V120H116Z"/>
+      </svg>
       ${currencyTotals(lines)}<p>Selected month · each currency kept separate</p><a href="#/register">View expense register</a>
     </section>
     <section class="metric" aria-labelledby="c-own"><h2 id="c-own">${icon("user-check-rounded")}<span>Ownership coverage</span></h2>

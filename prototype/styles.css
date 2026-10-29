@@ -174,7 +174,7 @@ dialog::backdrop { background: rgba(20, 32, 46, .45); }
    Charts use native SVG for local rendering; small multiples preserve currency boundaries.
    Panel spacing separates summary, analysis, and audit detail without adding decoration. */
 .dashboard { display: grid; gap: 20px; }
-.dashboard-metrics { display: grid; grid-template-columns: 1.2fr repeat(3, minmax(0, 1fr)); gap: 16px; }
+.dashboard-metrics { display: grid; grid-template-columns: 2fr repeat(3, minmax(0, 1fr)); gap: 16px; }
 .metric { min-width: 0; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; display: flex; flex-direction: column; align-items: flex-start; }
 .metric h2 { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; line-height: 1.4; font-weight: 750; margin: 0 0 16px; }
 .metric h2 .solar-icon { width: 22px; height: 22px; color: var(--blue); }
@@ -187,15 +187,22 @@ dialog::backdrop { background: rgba(20, 32, 46, .45); }
 .metric-foot { font-size: 12px; font-weight: 700; margin-top: auto; }
 .metric a { text-underline-offset: 3px; }
 .metric .coverage-meter { margin: 0 0 10px; }
-.expense-metric { background: var(--navy); border-color: var(--navy); color: #fff; }
-.expense-metric h2 { color: #e1edf5; }
-.expense-metric .totals { width: 100%; margin-top: -5px; }
+/* The reference's landscape card, tonal artwork and lifted edge identify the expense summary.
+   The logo watermark and orange centre square tie that treatment to Profit Centres. */
+.expense-metric { position: relative; isolation: isolate; overflow: hidden; min-height: 264px; padding: 24px;
+  background: linear-gradient(120deg, var(--navy) 8%, #214c6c 62%, #285e8b 100%); border: 0; border-radius: 20px; color: #fff;
+  box-shadow: 0 14px 28px -12px rgba(22, 50, 74, .38), inset 0 1px 0 rgba(255, 255, 255, .14); }
+.expense-metric > :not(.expense-card-art) { position: relative; z-index: 1; }
+.expense-card-art { position: absolute; width: 260px; height: 260px; right: -48px; top: -44px; color: #8dbbdb; opacity: .12; transform: rotate(-18deg); pointer-events: none; }
+.expense-metric::after { content: ""; position: absolute; right: 24px; bottom: 24px; width: 14px; height: 14px; border-radius: 3px; background: var(--orange); }
+.expense-metric h2 { color: #fff; font-size: 16px; margin-bottom: 18px; }
+.expense-metric .totals { width: 100%; margin-top: 0; }
 .expense-metric .totals li { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.expense-metric .totals .money { font-size: 21px; font-weight: 750; }
-.expense-metric .cur, .expense-metric .sub { color: #c7ddeb; }
+.expense-metric .totals .money { font-size: 23px; font-weight: 800; }
+.expense-metric .cur, .expense-metric .sub { color: #d9e9f4; }
 .expense-metric .sub { font-size: 11px; white-space: nowrap; }
-.expense-metric > p { font-size: 11px; color: #c7ddeb; margin: 10px 0 14px; }
-.expense-metric > a { color: #fff; font-size: 12px; font-weight: 700; margin-top: auto; }
+.expense-metric > p { font-size: 11px; color: #d9e9f4; margin: 10px 0 14px; }
+.expense-metric > a { max-width: calc(100% - 32px); color: #fff; font-size: 12px; font-weight: 750; margin-top: auto; }
 .expense-metric .na { color: #e1edf5; }
 .exception-metric .metric-value { color: var(--warn); }
 .dashboard-analysis { display: grid; grid-template-columns: minmax(0, 2.15fr) minmax(290px, 1fr); gap: 20px; }
@@ -281,7 +288,9 @@ dialog::backdrop { background: rgba(20, 32, 46, .45); }
   .metric h2 { font-size: 12px; margin-bottom: 12px; }
   .metric .metric-value { font-size: 30px; }
   .metric .metric-unavailable { font-size: 18px; }
-  .expense-metric { grid-column: 1 / -1; }
+  .expense-metric { grid-column: 1 / -1; padding: 22px; }
+  .expense-metric h2 { font-size: 15px; margin-bottom: 18px; }
+  .expense-metric::after { right: 22px; bottom: 30px; }
   .expense-metric .totals .money { font-size: 23px; }
   .exception-metric { grid-column: 1 / -1; }
   .dashboard-panel { padding: 18px; }
