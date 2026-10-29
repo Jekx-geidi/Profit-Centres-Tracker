@@ -51,6 +51,10 @@ The first applied version used the Assigned P exploration. The user's later refe
 
 The requested GEIDI blue is `#4591CE`, verified from the public `geidi.com/brand/geidi-logo-v2.svg` asset. The dark version uses the same brand's light blue `#7FB9E6`. Following the user's final wording direction, CENTRES is orange: `#F89939` on light backgrounds and `#FBB068` on dark backgrounds, both present in GEIDI's public brand asset. GEIDI and PROFIT stay blue. The old P drawings remain exploration history and are no longer used by the application.
 
+The latest typography trial uses **Russo One Regular, weight 400**, as explicitly requested for a heavier, more masculine wordmark. Active files are `prototype/assets/profit-centres-logo-russo.svg` and `prototype/assets/profit-centres-logo-russo-dark.svg`. All three wording lines use the actual font converted to outlines. The Nunito variants remain available for comparison, and the application interface continues using Nunito. The Russo One licence and copyright notice are in `prototype/assets/fonts/RussoOne-OFL.txt`.
+
+For the active light-mode Russo One lockup, GEIDI and PROFIT use the sidebar navy `#16324a`, per the user's latest correction. The symbol retains GEIDI blue `#4591CE`, CENTRES remains orange, and the dark-mode version keeps its light-blue lettering.
+
 Trademark clearance has not been performed. Library comparison and geometry checks are design checks, not legal clearance.
 
 ## Validation

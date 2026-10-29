@@ -34,7 +34,7 @@ export function renderShell(state, ui, content) {
 <div class="banner" role="note"><strong>Demonstration only.</strong> Synthetic data. Actions are simulated in this tab and
   never saved or sent. The role switcher is not a sign-in and is not security.</div>
 <header class="top">
-  <div class="brand"><img class="logo logo-light" src="assets/profit-centres-logo.svg" alt="Geidi Profit Centres" width="744" height="256"><img class="logo logo-dark" src="assets/profit-centres-logo-dark.svg" alt="Geidi Profit Centres" width="744" height="256"></div>
+  <div class="brand"><img class="logo logo-light" src="assets/profit-centres-logo-russo.svg" alt="Geidi Profit Centres" width="744" height="256"><img class="logo logo-dark" src="assets/profit-centres-logo-russo-dark.svg" alt="Geidi Profit Centres" width="744" height="256"></div>
   <div class="header-actions">
   <form class="controls" data-form="context" aria-label="Demonstration context">
     <label>Demo role (not a sign-in)

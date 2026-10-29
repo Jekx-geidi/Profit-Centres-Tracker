@@ -38,7 +38,7 @@ export function renderDashboard(state) {
   <div class="dashboard-metrics">
     <section class="metric expense-metric" aria-labelledby="c-exp"><h2 id="c-exp">${icon("wallet-money")}<span>Accounting expenses</span></h2>
       <svg class="expense-card-art" viewBox="0 0 256 256" fill="none" aria-hidden="true" focusable="false">
-        <use href="assets/profit-centres-symbol.svg#mark"></use>
+        <g transform="translate(52 19) scale(1.4)" fill="currentColor"><path d="M46 4H66V20C79 21 88 24 95 27L87 53L64 46V37L35 55L64 71V62C84 68 98 79 98 98C98 119 84 132 66 137V152H46V138C32 138 18 134 6 129L14 104C23 108 34 112 46 112V123L73 105L46 89V97C23 90 9 78 9 59C9 37 23 25 46 20Z"/></g>
       </svg>
       ${currencyTotals(lines)}<p>Selected month · each currency kept separate</p><a href="#/register">View expense register</a>
     </section>
