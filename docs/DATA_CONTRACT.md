@@ -1,6 +1,6 @@
 # Profit Centres: data contract
 
-**Status:** v0.3, matches `src/profit_centres/model.py`. Offered as input to GEIDIMCP-103 (plan 1.6). When the registers move into the replica's `profit_centres` schema, keep these columns.
+**Status:** v0.4, matches `src/profit_centres/model.py`. Offered as input to GEIDIMCP-103 (plan 1.6). When the registers move into the replica's `profit_centres` schema, keep these columns.
 
 ## Stable line ID
 
@@ -113,6 +113,23 @@ Header-only in production until Finance approves real mappings. Rules and the fo
 
 `--source-categories CSV` with columns `source_system, business_unit`: a copy of a source's own list (e.g. Fiscus `list-business-units`), used only to check names. Not kept in the repo; the source stays authoritative.
 
+### fiscus_balance_entities.csv
+
+Header-only until Finance confirms which legal entity owns each Wise balance (WTW_FISCUS_INTEGRATION F2). The entity of a Fiscus row comes only from here, never from its label.
+
+| Column | Required | Notes |
+|---|---|---|
+| balance | yes | The Fiscus balance label exactly as exported, e.g. `<profile> – AUD`. Each label once |
+| entity | yes | Legal entity |
+| evidence | yes | Finance's confirmation |
+| approved_by | yes | |
+
+## FiscusTransaction (WTW/Fiscus exports)
+
+Verified export columns, the proposed contract and every field's status: [WTW_FISCUS_INTEGRATION.md](WTW_FISCUS_INTEGRATION.md) §3–4. Key: `("fiscus", balance, wise_reference)`; `wise_reference` alone is not assumed unique. `date` is the Australia/Sydney calendar date of the UTC timestamp. `amount` is `net_amount` as `Decimal`; a fee is its own row linked by `parent_reference`. The cardholder name is not kept, only `made_by_present`.
+
+`outputs/fiscus_card_spend.csv`: every kept row, `state` = `current` or `conflict`, with `timestamp_utc`, `sydney_date`, categorisation, `mapping_status` / `centre_ref`, `entity`, `made_by_present` and provenance. Card spend is never accounting expense.
+
 ## ReconciledTransaction (reconciliation imports)
 
 Interchange format, classes and dedup rules: [RECONCILIATION_INTEGRATION.md](RECONCILIATION_INTEGRATION.md) §3–4. Key: `(source_system, account_ref, source_id)`, versioned by `source_version`. Amounts are positive `Decimal`; `direction` gives the sign. Bank lines never become `ExpenseLine`s.
@@ -123,4 +140,4 @@ Interchange format, classes and dedup rules: [RECONCILIATION_INTEGRATION.md](REC
 
 ## Exception queue (`outputs/exception_queue.csv`)
 
-`category, subject, reason, information_needed, raised_at, owner, line_count, line_ids`. One row per supplier/entity/reason, not per line. `category` is one of `ownership`, `business_unit_mapping`, `bank_matching`, `conflicting_records`, `rules`, `evidence`, `decisions`, `revenue_link`, `source_data`. For bank lines, `line_ids` holds `source_system:account_ref:source_id` keys and the subject ends in "(bank)".
+`category, subject, reason, information_needed, raised_at, owner, line_count, line_ids`. One row per supplier/entity/reason, not per line. `category` is one of `ownership`, `business_unit_mapping`, `bank_matching`, `conflicting_records`, `rules`, `evidence`, `decisions`, `revenue_link`, `legal_entity`, `source_data`. For Fiscus rows, `line_ids` holds `fiscus:balance:wise_reference` keys. For bank lines, `line_ids` holds `source_system:account_ref:source_id` keys and the subject ends in "(bank)".

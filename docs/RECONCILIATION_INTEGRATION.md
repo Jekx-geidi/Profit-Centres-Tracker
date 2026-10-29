@@ -1,29 +1,35 @@
-# Profit Centres: reconciliation integration
+# Profit Centres: bank-line imports and source boundaries
 
-**Status:** 2026-10-29 (rev. 3: Business Unit mapping §9, review page §10), draft for Reil Jake, Nicko, Paul and Finance. The offline side is built and tested on synthetic data. No live connection exists and none is assumed.
+**Status:** 2026-10-29 (rev. 4: the "Reconciliation System" is WTW/Fiscus, which is not a reconciliation system), draft for Reil Jake, Nicko, Paul and Finance. The offline side is built and tested on synthetic data. No live connection exists and none is assumed.
 Tags: **[V]** verified (source named), **[A]** assumption, **[R]** recommendation.
 
-This document supersedes the parts of the reference pack ([docs/Profit_Centres_AI_Reference_Pack/](Profit_Centres_AI_Reference_Pack/00_READ_FIRST.md)) that assume WTW is ReconcillyBot and that approvals would use Teams cards. The pack itself is kept unchanged.
+This document supersedes the parts of the reference pack ([docs/Profit_Centres_AI_Reference_Pack/](Profit_Centres_AI_Reference_Pack/00_READ_FIRST.md)) that assume WTW is ReconcillyBot and that approvals would use Teams cards. The pack itself is kept unchanged. The Fiscus contract is in [WTW_FISCUS_INTEGRATION.md](WTW_FISCUS_INTEGRATION.md).
 
 ## 1. The systems, kept separate
 
+**Correction (2026-10-29).** Earlier revisions treated "the Reconciliation System" as an unidentified system. Nicko has since said: *"Im integrating it to WTW, it not really a reconciliation system but a tool that helps angeli get transaction data."* WTW is Fiscus. So there is **no reconciliation system in scope**: nothing in the estate is known to tell Profit Centres which bank or card line pays which Xero document.
+
 | System | What is known | Status |
 |---|---|---|
-| **Fiscus** | [V] Nicko's system, renamed from WTW on 27 Oct 2026 (Plane FIS; repo `geidi/dev-team/fiscus` at `5b6edca`). Wise **card payments, money out only**, ingested into Supabase every 15 minutes. Business Unit set by its Owner role, every change audited. Web app with CSV export; MCP with read tools and Business Unit write tools | Live. No agreed read path for Profit Centres |
-| **Reconciliation System** | Named by Nicko as what Profit Centres integrates with. No contract, repo, schema or owner found | **Unverified.** Not assumed to be Fiscus |
-| **ReconcillyBot / CillyBot** | [V] HANDOVER: Nicko's, "reconciliation", adding MCP (22 Oct). [A] Its timeline matches Fiscus's, but nothing confirms they are the same | **Unverified** |
+| **WTW / Fiscus** | [V] Nicko's. Renamed from WTW on 27 Oct 2026 (Plane FIS; repo `geidi/dev-team/fiscus` at `5b6edca`). A **transaction-data tool**: Wise card payments (money out only) ingested into Supabase every 15 minutes, a Business Unit set by its Owner role, a table and CSV export for Angeli. No reconciliation, no Xero link | Live. Nicko is integrating with WTW; the read path for Profit Centres is not agreed. See WTW_FISCUS_INTEGRATION.md |
+| **ReconcillyBot / CillyBot** | [V] HANDOVER: Nicko's, "reconciliation", adding MCP (22 Oct). [A] Probably the same as WTW/Fiscus | Not confirmed (WTW_FISCUS_INTEGRATION N6) |
+| **A reconciliation source** | None identified. Xero's own bank reconciliation (through the GEIDIMCP-103 replica) is the likeliest future one | Not in scope |
 | **Xero** | [V] Accounting record. Read via the v0 export now, the GEIDIMCP-103 replica later | v0 export only |
 
-What Fiscus does **not** have [V]: a reconciliation status, any link to a Xero document, refunds, deposits or transfers (all skipped at ingest). So Fiscus alone cannot tell Profit Centres whether a card payment is already in Xero.
+What Fiscus does **not** have [V]: a reconciliation status, any link to a Xero document, refunds, deposits or transfers (all skipped at ingest). So Fiscus alone cannot tell Profit Centres whether a card payment is already in Xero. Fiscus rows therefore go through their own adapter and rules (`sources/fiscus.py`, `card_spend.py`), **not** through the reconciliation interface below: feeding them in as "unreconciled" would make every card payment look like a reconciliation failure.
+
+**The reconciliation interface stays.** `ReconciliationSource`, the CSV adapter and the classification below are kept for a future source that really does state matches (for example Xero bank reconciliation via the replica). They are tested on synthetic data and are not wired to any live system.
 
 ## 2. Ownership boundaries
 
 | Concern | Authority | Profit Centres |
 |---|---|---|
-| Wise ingestion, fee lines | Fiscus | Reads only. Never calls Wise |
-| Business Unit per Wise payment, and the Business Unit list | Fiscus (its Owner and Reviewer roles) | Carries `business_unit_ref` as given. Never sets it, never keeps its own list |
-| Categorisation audit | Fiscus | Points to it; does not copy it |
-| Matching bank lines to accounting documents | Reconciliation System (unverified), or Xero bank reconciliation | Reads the stated status and matches. **Never matches on its own** |
+| Wise ingestion, fee lines | WTW / Fiscus | Reads an export only. Never calls Wise |
+| Business Unit per Wise payment, and the Business Unit list | WTW / Fiscus (its Owner and Reviewer roles) | Carries `business_unit_ref` as given. Never sets it, never keeps its own list |
+| Categorisation audit | WTW / Fiscus | Points to it; does not copy it |
+| Matching bank or card lines to accounting documents | **Nobody identified.** Fiscus does not do it; Xero bank reconciliation may, via the replica | Reads a stated match when a source provides one. **Never matches on its own** |
+| Agreements, resale revenue | ConnectWise | Not read yet (Octelium access) |
+| Identity, licences | Entra | Not read yet (GEIDIMCP-11) |
 | Accounting record | Xero | Reads only |
 | Payment approval | Finance (Suzyn), existing process | Nothing. A cost-owner decision never authorises or blocks a payment |
 | Accountable owner, monthly approval decisions, standing rules, cost→revenue links, exception queue | **Profit Centres** | Owns these |
@@ -100,26 +106,18 @@ Every row, current, superseded and conflicting, is written to `outputs/reconcili
 
 Profit Centres never edits an imported file or picks a version by hand.
 
-**Wise vs Xero.** A Wise card payment for a Xero bill appears twice in the estate. Profit Centres treats them as one only when the source states the match (`reconciled` with the Xero document ID). A `suggested` match stays both visible and uncounted. Profit Centres does not guess matches by amount and date.
+**Wise vs Xero.** A Wise card payment for a Xero bill appears twice in the estate. Profit Centres treats them as one only when a source states the match (`reconciled` with the Xero document ID). A `suggested` match stays both visible and uncounted. Profit Centres does not guess matches by amount and date. Fiscus states no matches, so its card spend is kept apart and never counted as expense (WTW_FISCUS_INTEGRATION §6).
 
-## 5. Read paths still to agree (not built)
+## 5. Fiscus read paths
 
-| Option | For | Against |
-|---|---|---|
-| **A. Fiscus CSV export loaded as a file** [R for MVP] | No new credentials; hash in the run manifest; amounts are 2-dp strings | Needs a Reviewer to export monthly. Export has the balance label, not `balance_id` or Fiscus's row `id`; no reconciliation status |
-| B. Fiscus MCP read tools | Governed, audited | 200-row cap with no paging; amounts as JSON numbers; interactive sign-in; not yet in Janus; the Reviewer role also carries Business Unit write tools |
-| C. Read-only view or role for Profit Centres | Best for automation | Needs a Fiscus migration (Nicko) and Wayne's review |
-
-None of these is implemented. `sources/fiscus.py` raises `SourceBlocked`.
+Moved to [WTW_FISCUS_INTEGRATION.md](WTW_FISCUS_INTEGRATION.md) §5. A local CSV export can be read today (`--fiscus`); a live read is not built and `fiscus.load()` raises `SourceBlocked`.
 
 ## 6. Open questions
 
-**Nicko**
-1. What is "the Reconciliation System"? Fiscus, ReconcillyBot, the RECONCILE Plane project (403 for Reil Jake) or something else? Owner, repo, and what it records per match.
-2. A read-only way for Profit Centres to get Fiscus data. The Reviewer role can also edit Business Units.
-3. Is `wise_reference` unique across balances? Can the export carry `balance_id` and Fiscus's row `id`?
-4. Will Fiscus ingest refunds and credits? If not, who records them?
-5. Does the Wise feed into Xero carry the Wise reference, so matches can be confirmed by ID?
+**Nicko** (Fiscus questions are N1–N6 in WTW_FISCUS_INTEGRATION.md §7)
+1. ~~What is "the Reconciliation System"?~~ **Answered 2026-10-29:** WTW/Fiscus, which is not a reconciliation system. Still open: whether the RECONCILE Plane project (403 for Reil Jake) is anything else.
+2. ~~Read path, `balance_id`/`id`, refunds~~: now N2, N3, N5.
+5. Does the Wise feed into Xero carry the Wise reference, so a future source could confirm matches by ID?
 
 **Paul**
 
@@ -143,8 +141,8 @@ The decision register (`registers/approvals/<YYYY-MM>.csv`, [decisions.py](../sr
 
 ## 8. Not done, on purpose
 
-- No connection to Fiscus, Supabase, Xero, Wise or any reconciliation system.
-- No endpoint, table or tool name assumed for the Reconciliation System.
+- No connection to Fiscus, Supabase, Xero, Wise or any other live system.
+- No endpoint, table, file format or MCP tool assumed for Nicko's WTW integration.
 - Suzyn's under-$10 exception and Paul's rule-based auto-approval are not implemented (00_READ_FIRST: updates requiring review).
 - No Business Unit → `centre_ref` mapping (waits on question 7 and GEIDIMCP-48).
 - No automated approval decisions. An `auto-approved-by-rule` row is entered by a person and checked against the rule; if the rule doesn't cover the line it is raised as an exception and kept.
@@ -170,7 +168,7 @@ So Profit Centres keeps **no Business Unit list and no centre list**. It keeps o
 
 An unassigned accountable owner is separate again: an ownership exception.
 
-**Where mapping is applied.** Only to bank lines that are or may be spend (payment, potential expense, uncertain match, exception), current version only, on the line's date. The result is in `reconciliation_classification.csv` (`mapping_status`, `centre_ref`). It is not applied to accounting lines: the v0 export carries no Business Unit, and joining a bank line's Business Unit onto the Xero line it pays would be a new rule nobody has approved. Those lines get a centre only from the owner register.
+**Where mapping is applied.** To reconciliation-import bank lines that are or may be spend (payment, potential expense, uncertain match, exception), and to Fiscus card payments and fees (money out); current versions only, on the line's date (Sydney date for Fiscus). The result is in `reconciliation_classification.csv` (`mapping_status`, `centre_ref`). It is not applied to accounting lines: the v0 export carries no Business Unit, and joining a bank line's Business Unit onto the Xero line it pays would be a new rule nobody has approved. Those lines get a centre only from the owner register.
 
 **Decisions needed (Finance, Nicko, Paul):**
 

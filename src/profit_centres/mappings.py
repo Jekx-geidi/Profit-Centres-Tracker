@@ -160,7 +160,7 @@ def resolve_bank_lines(classified, mappings, known) -> dict[str, Resolution]:
     }
 
 
-_TEXT = {
+STATUS_TEXT = {
     MappingStatus.UNCATEGORISED: ("no Business Unit at the source (uncategorised)",
                                   "the source categorises it; Profit Centres never sets a Business Unit"),
     MappingStatus.UNKNOWN_AT_SOURCE: ("parked as \"Unknown\" at the source",
@@ -180,7 +180,7 @@ def exceptions(classified, resolutions: dict[str, Resolution], raised_at: str) -
         if r is not None and r.status != MappingStatus.MAPPED:
             groups[(c.tx.source_system, c.tx.business_unit_ref.strip() or "(none)", r.status)].append(":".join(c.tx.key))
     return [
-        ExceptionItem(f"{system} Business Unit {unit}", *_TEXT[status], raised_at, "", tuple(sorted(set(keys))),
+        ExceptionItem(f"{system} Business Unit {unit}", *STATUS_TEXT[status], raised_at, "", tuple(sorted(set(keys))),
                       ExceptionCategory.BUSINESS_UNIT_MAPPING)
         for (system, unit, status), keys in sorted(groups.items())
     ]

@@ -10,12 +10,12 @@ from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
-from profit_centres import approvals, classify, decisions, mappings, owners, revenue
+from profit_centres import approvals, card_spend, classify, decisions, mappings, owners, revenue
 from profit_centres._io import parse_period
 from profit_centres.model import (
     ApprovalDecision, ApprovalRule, BusinessUnitMapping, ExceptionItem, ExpenseLine, OwnerAssignment, RevenueLink,
 )
-from profit_centres.sources import cost_review_v0
+from profit_centres.sources import cost_review_v0, fiscus
 from profit_centres.sources.reconciliation import CsvReconciliationSource
 
 
@@ -45,6 +45,7 @@ class Pipeline:
     resolutions: dict[str, mappings.Resolution]
     bank_imported: bool
     inputs: dict[str, Path]
+    card: card_spend.CardSpend | None = None  # WTW/Fiscus card spend, when an export is supplied
     exceptions: list[ExceptionItem] = field(default_factory=list)
 
 
@@ -60,8 +61,9 @@ def validate_registers(registers: Path, known_line_ids: set[str] | None = None,
     links, link_errors = revenue.load_links(registers / "revenue_links.csv", known_line_ids)
     decision_list, decision_errors = decisions.load_decisions(registers / "approvals", {r.rule_id for r in rules})
     mapping_list, mapping_errors = mappings.load_mappings(registers / "business_unit_mappings.csv", source_categories)
-    return (owner_list, rules, links, decision_list, mapping_list,
-            errors + rule_errors + link_errors + decision_errors + mapping_errors)
+    balance_entities, entity_errors = card_spend.load_balance_entities(registers / "fiscus_balance_entities.csv")
+    return (owner_list, rules, links, decision_list, mapping_list, balance_entities,
+            errors + rule_errors + link_errors + decision_errors + mapping_errors + entity_errors)
 
 
 def build(
@@ -72,6 +74,7 @@ def build(
     baseline_start: date | None = None,
     revenue_scope: set[str] = frozenset(),
     source_categories_path: Path | None = None,
+    fiscus_exports: list[Path] = (),
 ) -> Pipeline:
     try:
         parse_period(period)
@@ -85,7 +88,7 @@ def build(
             raise PipelineError("source category snapshot", errors)
 
     loaded = cost_review_v0.load(v0)
-    owner_list, rules, links, decision_list, mapping_list, errors = validate_registers(
+    owner_list, rules, links, decision_list, mapping_list, balance_entities, errors = validate_registers(
         registers, {l.line_id for l in loaded.lines}, source_categories)
     if errors:
         raise PipelineError("register", errors)
@@ -97,6 +100,15 @@ def build(
         bank += fetched.transactions
     if errors:
         raise PipelineError("reconciliation import", errors)
+
+    card_rows, errors = [], []
+    for path in fiscus_exports:
+        exported = fiscus.load_export(path)
+        errors += exported.errors
+        card_rows += exported.transactions
+    if errors:
+        raise PipelineError("Fiscus export", errors)
+    card = card_spend.build(card_rows, balance_entities, mapping_list, source_categories, period) if fiscus_exports else None
 
     owned, owner_exceptions = owners.apply_owners(loaded.lines, owner_list, period)
     decision_errors, decision_exceptions = decisions.check_against_ledger(decision_list, loaded.lines, owned, rules)
@@ -116,6 +128,9 @@ def build(
     }
     inputs.update({f"approval_decisions_{p.stem}": p for p in sorted((registers / "approvals").glob("*.csv"))})
     inputs.update({f"reconciliation_{i + 1}": p for i, p in enumerate(reconciliation)})
+    inputs.update({f"fiscus_{i + 1}": p for i, p in enumerate(fiscus_exports)})
+    if (registers / "fiscus_balance_entities.csv").exists():
+        inputs["fiscus_balance_entities"] = registers / "fiscus_balance_entities.csv"
     if source_categories_path is not None:
         inputs["source_categories"] = source_categories_path
 
@@ -124,11 +139,12 @@ def build(
         lines=loaded.lines, owned=owned, rules=rules, links=links, decisions=decision_list,
         effective_decisions=decisions.effective(decision_list), mappings=mapping_list,
         source_categories=source_categories, merged=merged, classified=classified, resolutions=resolutions,
-        bank_imported=bool(reconciliation), inputs=inputs,
+        bank_imported=bool(reconciliation), inputs=inputs, card=card,
         exceptions=(
             loaded.exceptions + owner_exceptions + decision_exceptions
             + revenue.unlinked(loaded.lines, links, set(revenue_scope), period)
             + classify.exceptions(classified, period)
             + mappings.exceptions(classified, resolutions, period)
+            + (card.exceptions if card else [])
         ),
     )

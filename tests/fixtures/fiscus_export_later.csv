@@ -1,0 +1,3 @@
+﻿date,type,wise_reference,parent_reference,balance,direction,net_amount,currency,payee,made_by,description,business_unit,status,note,categorised_by,categorised_at
+2026-10-02T01:00:00.000Z,payment,P-1001,,Synthetic Co – AUD,out,120.00,AUD,Example SaaS,Test Cardholder,Card payment,IT,categorised,,owner@example.test,2026-10-10T00:00:00.000Z
+2026-10-06T03:00:00.000Z,payment,P-1003,,Synthetic Co – AUD,out,30.00,AUD,Sample Cafe,Test Cardholder,Card payment,Finance,categorised,,owner@example.test,2026-10-10T00:00:00.000Z

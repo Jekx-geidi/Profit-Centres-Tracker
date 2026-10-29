@@ -1,8 +1,10 @@
 """Reconciliation sources: a typed interface and a local CSV adapter.
 
-The real Reconciliation System's contract is unknown (docs/RECONCILIATION_INTEGRATION.md).
-No endpoint, database or MCP tool is assumed here. ReconciliationSource is the
-seam a real adapter will implement once the contract is written down;
+No reconciliation source is identified: WTW/Fiscus, once thought to be one, is
+a transaction-data tool with no matching (docs/RECONCILIATION_INTEGRATION.md
+§1) and has its own adapter (sources/fiscus.py). This interface is kept for a
+future source that states matches, such as Xero bank reconciliation via the
+GEIDIMCP-103 replica. No endpoint, database or MCP tool is assumed here;
 CsvReconciliationSource reads a local file in the proposed interchange format
 and is tested against synthetic fixtures only.
 

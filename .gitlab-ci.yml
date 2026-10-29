@@ -1,0 +1,30 @@
+# Quality checks for Profit Centres. No deploy stage, no secrets, no credentials.
+# Every check reads only the checkout: no Xero, Fiscus/WTW, Wise, Supabase,
+# ConnectWise or Entra call is made. The only network use is installing
+# Python packages from PyPI.
+
+stages:
+  - check
+
+variables:
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
+checks:
+  stage: check
+  image: python:3.11  # Debian-based: includes git, which the integrity tests use
+  cache:
+    key: pip-$CI_COMMIT_REF_SLUG
+    paths:
+      - .cache/pip
+  before_script:
+    # The runner may check out as a different user; git refuses such repos by default.
+    - git config --global --add safe.directory "$CI_PROJECT_DIR"
+    - python -m pip install -e ".[dev]"
+  script:
+    - python -m pytest -q
+    - python -m profit_centres verify-reference-pack
+    - python -m profit_centres validate
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH

@@ -2,7 +2,7 @@
 
 A thin layer of registers, rules and joins over systems Geidi already runs. It owns four things nobody else does: the expense **owner register**, **approval rules and decisions**, **cost → revenue links**, and the **exception queue**. It owns nothing that already has an authority (Xero, Omega, ConnectWise, Entra, the MCP gateway).
 
-Background, scope and open decisions: [docs/Profit_Centres_AI_Reference_Pack/](docs/Profit_Centres_AI_Reference_Pack/00_READ_FIRST.md) (kept unchanged). Field definitions: [docs/DATA_CONTRACT.md](docs/DATA_CONTRACT.md). Fiscus and the Reconciliation System: [docs/RECONCILIATION_INTEGRATION.md](docs/RECONCILIATION_INTEGRATION.md).
+Background, scope and open decisions: [docs/Profit_Centres_AI_Reference_Pack/](docs/Profit_Centres_AI_Reference_Pack/00_READ_FIRST.md) (kept unchanged). Field definitions: [docs/DATA_CONTRACT.md](docs/DATA_CONTRACT.md). WTW/Fiscus: [docs/WTW_FISCUS_INTEGRATION.md](docs/WTW_FISCUS_INTEGRATION.md). Bank-line imports and source boundaries: [docs/RECONCILIATION_INTEGRATION.md](docs/RECONCILIATION_INTEGRATION.md).
 
 ## Guardrails
 
@@ -13,6 +13,7 @@ Background, scope and open decisions: [docs/Profit_Centres_AI_Reference_Pack/](d
 - **No bank line is an expense.** Reconciliation imports are classified (payment, potential expense, transfer, credit, uncertain match, exception) and every row is kept in the audit file. Matching is the reconciliation source's job, never guessed here.
 - **Decisions are append-only.** History is never edited; a changed mind is a new row.
 - **Business Units belong to the source.** Fiscus keeps its list and its categorisation. `registers/business_unit_mappings.csv` only maps a source name to a centre, applies `approved` rows only, and never maps "Unknown". It stays header-only until Finance approves real mappings.
+- **Card spend is not expense.** WTW/Fiscus is a transaction-data tool, not a reconciliation system. Its Wise card spend is shown on its own and never added to accounting expense, to bank lines, or across currencies. The cardholder name is never kept.
 - **One currency at a time.** No total adds currencies together: no conversion basis is approved.
 - **No staff pay, card detail or credentials** in the repo or outputs. `outputs/` is gitignored until Suzyn rules on data handling.
 
@@ -30,6 +31,9 @@ python -m venv .venv
 .venv/Scripts/python -m profit_centres run --v0 path/to/cost-review-v0.csv --period 2026-10 --baseline-start 2025-10-01 \
     --reconciliation path/to/reconciliation-export.csv
 
+# Add Wise card spend from a downloaded Fiscus (WTW) export to run or review (repeatable)
+#   ... --fiscus path/to/fiscus-transactions-2026-10.csv
+
 # Write the read-only review page for the month: outputs/reviews/2026-10/index.html (same options as run)
 .venv/Scripts/python -m profit_centres review --v0 path/to/cost-review-v0.csv --period 2026-10 --baseline-start 2025-10-01
 
@@ -39,7 +43,7 @@ python -m venv .venv
 .venv/Scripts/python -m pytest
 ```
 
-To try it on the synthetic fixtures, put `--registers tests/fixtures/registers` before the command and use `tests/fixtures/cost_review_v0_sample.csv`, `tests/fixtures/reconciliation_*.csv` and `tests/fixtures/source_categories.csv`.
+To try it on the synthetic fixtures, put `--registers tests/fixtures/registers` before the command and use `tests/fixtures/cost_review_v0_sample.csv`, `tests/fixtures/reconciliation_*.csv`, `tests/fixtures/fiscus_export_*.csv` and `tests/fixtures/source_categories.csv`.
 
 `run` and `review` stop without writing anything if a register or input has errors (exit 1), or the period or an input file is invalid (exit 2). `run` writes to `outputs/`:
 
@@ -53,6 +57,7 @@ To try it on the synthetic fixtures, put `--registers tests/fixtures/registers` 
 | `approval_pack_<YYYY-MM>.md` | One section per owner: to review (with the effective decision), covered by a standing rule, changes vs last month |
 | `reconciliation_classification.csv` | With `--reconciliation`: every imported row and version, its class and reason, and its Business Unit mapping status and centre |
 | `reconciliation_summary.md` | With `--reconciliation`: totals per class for current records; conflicts and superseded versions counted, never summed |
+| `fiscus_card_spend.csv` | With `--fiscus`: every kept Fiscus row (current or conflict) with Sydney date, categorisation, mapping, entity and provenance. No cardholder name |
 | `run_manifest.json` | Inputs and outputs with SHA-256, operator, parameters |
 
 Re-running on the same inputs gives byte-identical files (except the manifest's `run_at`).
@@ -68,6 +73,14 @@ Re-running on the same inputs gives byte-identical files (except the manifest's 
 - every exception, grouped, with empty groups stated as such.
 
 It is a report, not a tool: it has no buttons and records nothing. Missing data reads "Not available", never zero. It comes from the same in-memory run as `run`, so it never disagrees with the CSV outputs. Known limits: no currency conversion; Business Unit only for bank lines (the v0 export has none); centre for accounting lines only from the owner register.
+
+### Checks (CI)
+
+`.gitlab-ci.yml` runs on every branch and merge request: the full test suite, `verify-reference-pack` and `validate`, on Python 3.11. It has no deploy stage and needs no credentials; its only network use is installing packages. `tests/test_repo_structure.py` also checks that required files exist, register headers match the code, and no outputs, real decisions or `.env` files are tracked.
+
+### Windows: long paths
+
+The reference pack has long file names. Cloned into a deeply nested folder, a path can pass Windows' 260-character limit and Git fails with "Filename too long". Either clone to a short path (for example `C:\src\profit-centres`) or run `git config --global core.longpaths true` first.
 
 ### Reference pack integrity
 
@@ -94,7 +107,9 @@ It is a report, not a tool: it has no buttons and records nothing. Missing data 
 | `sources/xero.py` | 1.6 / GEIDIMCP-103 | Blocked: raises `SourceBlocked` |
 | `sources/cw_mirror.py` | 3.2 | Blocked: Octelium access |
 | `sources/entra.py` | 2.4 | Blocked: GEIDIMCP-11 |
-| `sources/fiscus.py` | — | Blocked: read path not agreed with Nicko (RECONCILIATION_INTEGRATION §5) |
+| `sources/fiscus.py` | — | `load_export` reads a downloaded export (synthetic data only so far). Live read blocked: path not agreed with Nicko (WTW_FISCUS_INTEGRATION §5) |
+| `card_spend.py` | — | Done: identity, duplicates, conflicts, fees, entities, totals for Fiscus card spend |
+| `registers/fiscus_balance_entities.csv` | — | Header-only until Finance confirms the entity for each Wise balance (WTW_FISCUS_INTEGRATION F2) |
 | `registers/business_unit_mappings.csv` | — | Header-only until Finance approves mappings (RECONCILIATION_INTEGRATION §9) |
 
 Questions that block further work: [QUESTIONS_FOR_NICKO_AND_SUZYN.md](docs/Profit_Centres_AI_Reference_Pack/QUESTIONS_FOR_NICKO_AND_SUZYN.md) (items marked ★).

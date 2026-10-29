@@ -40,6 +40,7 @@ CATEGORY_TITLES = (
     (ExceptionCategory.EVIDENCE, "Missing source evidence"),
     (ExceptionCategory.DECISIONS, "Approval decisions needing a person"),
     (ExceptionCategory.REVENUE_LINK, "Cost-to-revenue links"),
+    (ExceptionCategory.LEGAL_ENTITY, "Legal entity not confirmed"),
     (ExceptionCategory.SOURCE_DATA, "Source data problems"),
 )
 
@@ -100,6 +101,7 @@ def render(p: Pipeline) -> str:
         _owner_tables(p, lines, status, exceptions_by_line),
         _approvals(p),
         _bank(p),
+        _card(p),
         _exceptions(p, lines, status),
         _footer(p),
     ]
@@ -118,7 +120,8 @@ def render(p: Pipeline) -> str:
         "A cost-owner decision is management accountability, not payment approval.</p>"
         "</div></header>\n"
         "<nav class=\"wrap toc\" aria-label=\"Sections\"><a href=\"#overview\">Overview</a><a href=\"#owners\">By owner</a>"
-        "<a href=\"#approvals\">Approval records</a><a href=\"#bank\">Bank lines</a><a href=\"#exceptions\">Exceptions</a></nav>\n"
+        "<a href=\"#approvals\">Approval records</a><a href=\"#bank\">Bank lines</a><a href=\"#card\">Wise card spend</a>"
+        "<a href=\"#exceptions\">Exceptions</a></nav>\n"
         "<main id=\"main\" class=\"wrap\">\n" + "\n".join(parts) + "\n</main>\n</body>\n</html>\n"
     )
 
@@ -169,6 +172,7 @@ def _overview(p: Pipeline, lines: list[ExpenseLine], status) -> str:
            "Each currency shown on its own: no conversion basis is approved.</p>"),
         ("Bank lines (evidence, not expense)", bank_html
          + "<p class=\"note\">Shown separately. Never added to accounting expense.</p>"),
+        ("Wise card spend (WTW/Fiscus)", _card_overview(p)),
         ("Ownership", f"<p class=\"big\">{owned} <span class=\"of\">of {len(lines)}</span></p>"
                       f"<p>lines have an accountable owner. {len(lines) - owned} unassigned.</p>"),
         ("Approval status", f"<ul class=\"plain\">{approvals_html}</ul>"),
@@ -195,6 +199,8 @@ def _coverage_warnings(p: Pipeline) -> list[str]:
                 out.append(f"{entity}: no accounting lines from {p.baseline_start} to {first}. Treat as incomplete.")
     if not p.bank_imported:
         out.append("No bank import: bank payments, unmatched spend and Business Unit mapping are not shown.")
+    if p.card is None:
+        out.append("No Fiscus (WTW) export: Wise card spend is not shown.")
     if not any(m.status == "approved" for m in p.mappings):
         out.append("No approved Business Unit mappings: centres from Business Units are not available.")
     if not out:
@@ -224,7 +230,7 @@ def _owner_tables(p: Pipeline, lines, status, exceptions_by_line) -> str:
             rows.append([
                 f"<code>{e(l.line_id)}</code>",
                 f"{e(l.supplier)}<div class=\"sub\">{e(l.description)}</div>",
-                e(l.entity), e(l.date),
+                e(l.entity), f'<span class="nw">{e(l.date)}</span>',
                 f"<span class=\"cur\">{e(l.currency)}</span> {e(money(l.amount))}",
                 e(centre) if centre else pill("Unallocated", "neutral"),
                 pill(label, kind),
@@ -294,20 +300,71 @@ def _bank(p: Pipeline) -> str:
         else:
             cls = pill(c.cash_class.value.replace("_", " "), kinds[c.cash_class])
         rows.append([
-            f"<code>{e(':'.join(c.tx.key))}</code><div class=\"sub\">v{e(c.tx.source_version)}</div>",
-            e(c.tx.date), f"{e(c.tx.counterparty_raw or '—')}<div class=\"sub\">{e(c.tx.entity)}</div>",
+            f"<code>{e(':'.join(c.tx.key))}</code><div class=\"sub\">v{e(c.tx.source_version)} · "
+            f"{e(c.tx.source_file)}:{e(c.tx.source_row)}</div>",
+            f'<span class="nw">{e(c.tx.date)}</span>',
+            f"{e(c.tx.counterparty_raw or '—')}<div class=\"sub\">{e(c.tx.entity)}</div>",
             f"{e(c.tx.direction)} <span class=\"cur\">{e(c.tx.currency)}</span> {e(money(c.tx.amount))}",
-            cls, e(c.reason),
+            f"{cls}<div class=\"sub\">{e(c.reason)}</div>",
             e(" ".join(f"{d.system}:{d.document_id}" for d in c.tx.matched) or "—"),
-            e(c.tx.business_unit_ref or "—"),
-            (e(r.centre_ref) if r and r.centre_ref else e(r.status.value.replace("_", " ")) if r else "—"),
-            e(f"{c.tx.source_file}:{c.tx.source_row}"),
+            f"{e(c.tx.business_unit_ref or '—')}<div class=\"sub\">"
+            + (e(r.centre_ref) if r and r.centre_ref else e(r.status.value.replace("_", " ")) if r else "not mapped")
+            + "</div>",
         ])
-    return head + table("Current and conflicting bank lines", [
-        "Key", "Date", "Counterparty", "Amount", "Class", "Reason", "Matched document", "Business Unit",
-        "Centre / mapping", "Source"], rows, numeric={3}, empty="The import contained no lines.") + (
+    return head + table("Current and conflicting bank lines, every date in the import", [
+        "Key and source", "Date", "Counterparty", "Amount", "Class and reason", "Matched document",
+        "Business Unit and centre"], rows, numeric={3}, empty="The import contained no lines.") + (
         '<p class="note">Superseded versions are kept in reconciliation_classification.csv. '
         "Conflicting copies are listed but their amounts are in no total.</p></section>")
+
+
+def _card_overview(p: Pipeline) -> str:
+    if p.card is None:
+        return f'<p class="na">{NOT_AVAILABLE}: no Fiscus export was supplied for this run.</p>'
+    totals = p.card.totals(p.period)
+    spend = {c: b["card_spend"] for c, b in totals.items() if b.get("card_spend")}
+    conflicts = len({t.key for t in p.card.conflicts})
+    return (currency_lines(spend)
+            + f"<p class=\"note\">Payments plus their Wise fees, by Sydney date. Evidence of money out, not expense: "
+              f"never added to accounting expense or bank lines. Unresolved conflicts: {conflicts} (not totalled).</p>")
+
+
+def _card(p: Pipeline) -> str:
+    head = '<section id="card" aria-labelledby="h-card"><h2 id="h-card">Wise card spend (WTW/Fiscus)</h2>'
+    if p.card is None:
+        return head + f'<p class="na">{NOT_AVAILABLE}: no Fiscus export was supplied for this run.</p></section>'
+    totals = p.card.totals(p.period)
+    total_rows = [[e(currency), *(e(money(b[k])) for k in ("payments", "fees", "card_spend", "credits"))]
+                  for currency, b in totals.items()]
+    state_kind = {"categorised": "good", "uncategorised": "warn", "unknown": "warn"}
+    rows = []
+    for t, state in p.card.rows():
+        if t.period != p.period:
+            continue
+        r = p.card.resolutions.get(t.raw_sha256)
+        rows.append([
+            f"<code>{e(t.wise_reference)}</code><div class=\"sub\">{e(t.balance)} · {e(t.source_file)}:{e(t.source_row)}</div>",
+            f"<span class=\"nw\">{e(t.date)}</span><div class=\"sub\">{e(t.timestamp_utc.isoformat())}</div>",
+            f"{e(t.payee or '—')}<div class=\"sub\">{e(t.description)}</div>",
+            e(t.transaction_type) + (f"<div class=\"sub\">of {e(t.parent_reference)}</div>" if t.parent_reference else ""),
+            f"{e(t.direction)} <span class=\"cur\">{e(t.currency)}</span> {e(money(t.amount))}",
+            (pill("Conflict: not totalled", "bad") if state == "conflict" else pill(t.state.value, state_kind[t.state.value]))
+            + f"<div>{e(t.business_unit_ref or '—')}</div><div class=\"sub\">"
+            + (e(r.centre_ref) if r and r.centre_ref else e(r.status.value.replace("_", " ")) if r else "not mapped")
+            + "</div>",
+            e(t.entity) if t.entity else pill("Not confirmed", "warn"),
+        ])
+    return (head
+            + "<p class=\"note\">Rows from a Fiscus export, dated in Sydney time as Fiscus reports months. Fiscus is a "
+              "transaction-data tool, not a reconciliation system: it does not say whether a payment is in Xero, so "
+              "nothing here is counted as expense. The cardholder name is not shown.</p>"
+            + table(f"Card spend by currency, {p.period}", ["Currency", "Payments", "Wise fees", "Card spend", "Credits"],
+                    total_rows, numeric={1, 2, 3, 4}, empty=f"No card spend dated in {p.period}.")
+            + table(f"Fiscus rows dated in {p.period}", [
+                "Wise reference and source", "Date (Sydney) and UTC time", "Payee", "Type", "Amount",
+                "Categorisation, Business Unit and centre", "Entity"], rows, numeric={4}, empty=f"No Fiscus rows dated in {p.period}.")
+            + f"<p class=\"note\">Exact duplicate rows ignored: {p.card.duplicates_ignored}. Every kept row, any date, "
+              "is in fiscus_card_spend.csv.</p></section>")
 
 
 def _exceptions(p: Pipeline, lines, status) -> str:
@@ -376,7 +433,9 @@ th,td{padding:8px 12px;border-top:1px solid var(--line);text-align:left;vertical
 thead th{background:#eef2f6;font-size:12px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);white-space:nowrap}
 td.num,th.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 tbody tr:nth-child(even){background:#fafbfc}
-code{font:12px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;word-break:break-all}
+code{font:12px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere}
+td code{white-space:nowrap}
+.nw{white-space:nowrap}
 .sub{color:var(--muted);font-size:12px}
 .pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap;border:1px solid transparent}
 .pill.good{background:var(--good-bg);color:var(--good);border-color:#b7dfc4}
@@ -386,7 +445,8 @@ code{font:12px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;word-break:bre
 .pill.neutral{background:var(--neutral-bg);color:var(--neutral);border-color:#d3d9e1}
 .count{color:var(--muted);font-weight:400}
 .inputs{margin:40px 0 50px}
-@media (max-width:600px){h1{font-size:24px}.big{font-size:22px}th,td{padding:7px 8px}}
+@media (max-width:600px){h1{font-size:24px}.big{font-size:22px}th,td{padding:7px 8px}
+caption::after{content:" · scroll sideways for more columns"}}
 @media print{.top{background:#fff;color:#000;border-bottom:2px solid #000}.ro{background:none;border:1px solid #000}
 .toc,.skip{display:none}.table-wrap{overflow:visible;border:0}body{background:#fff}}
 """

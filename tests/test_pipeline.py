@@ -244,7 +244,7 @@ def test_run_outputs_reconcile_and_record_a_manifest(tmp_path):
     manifest = json.loads((tmp_path / "run_manifest.json").read_text(encoding="utf-8"))
     assert manifest["live_system_calls"] == []
     assert set(manifest["inputs"]) == {"cost_review_v0", "owners", "approval_rules", "revenue_links", "approval_decisions_2026-10",
-                                       "business_unit_mappings"}
+                                       "business_unit_mappings", "fiscus_balance_entities"}
     assert "expense_ledger.csv" in manifest["outputs"]
 
 

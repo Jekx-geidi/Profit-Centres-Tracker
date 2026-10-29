@@ -1,7 +1,7 @@
 """Command line: `python -m profit_centres validate|run|review|verify-reference-pack`.
 
 Reads local files only. Makes no calls to Xero, ConnectWise, Entra, Omega,
-Plane, Fiscus or any reconciliation system.
+Plane, Fiscus/WTW, Wise or Supabase.
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from profit_centres import approvals, classify, decisions, ledger, mappings, owners, review, revenue
+from profit_centres import approvals, card_spend, classify, decisions, ledger, mappings, owners, review, revenue
 from profit_centres.audit import verify_checksums, write_manifest
 from profit_centres.pipeline import Pipeline, PipelineError, build, previous_period, validate_registers
 
@@ -32,7 +32,7 @@ def _build(args) -> Pipeline:
         return build(
             v0=args.v0, registers=args.registers, period=args.period, reconciliation=args.reconciliation,
             baseline_start=args.baseline_start, revenue_scope=set(args.revenue_scope),
-            source_categories_path=args.source_categories,
+            source_categories_path=args.source_categories, fiscus_exports=args.fiscus,
         )
     except FileNotFoundError as exc:
         raise PipelineError("input file", [f"not found: {exc.filename}"], code=2) from exc
@@ -91,6 +91,9 @@ def cmd_run(args) -> int:
         written["reconciliation_summary"] = out / "reconciliation_summary.md"
         classify.write_classification(p.classified, written["reconciliation_classification"], p.resolutions)
         written["reconciliation_summary"].write_text(classify.summary_markdown(p.classified, p.merged), encoding="utf-8")
+    if p.card is not None:
+        written["fiscus_card_spend"] = out / "fiscus_card_spend.csv"
+        card_spend.write_rows_csv(p.card, written["fiscus_card_spend"])
 
     write_manifest(out / "run_manifest.json", inputs=p.inputs, outputs=list(written.values()), parameters=_parameters(args))
     print(f"{len(p.lines)} lines, {len(p.owned)} owned, {len(p.classified)} bank rows, "
@@ -135,6 +138,8 @@ def _add_inputs(parser: argparse.ArgumentParser) -> None:
                         help="local reconciliation export in the interchange format (repeatable; overlapping files are safe)")
     parser.add_argument("--source-categories", type=Path, metavar="CSV",
                         help="snapshot of each source's own Business Unit list, for checking mappings and bank lines")
+    parser.add_argument("--fiscus", action="append", default=[], type=Path, metavar="CSV",
+                        help="CSV downloaded from the Fiscus (WTW) export (repeatable). Card spend: never accounting expense")
 
 
 def main(argv: list[str] | None = None) -> int:

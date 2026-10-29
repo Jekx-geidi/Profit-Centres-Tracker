@@ -206,6 +206,7 @@ class ExceptionCategory(StrEnum):
     EVIDENCE = "evidence"
     DECISIONS = "decisions"
     REVENUE_LINK = "revenue_link"
+    LEGAL_ENTITY = "legal_entity"
     SOURCE_DATA = "source_data"
 
 
@@ -218,6 +219,56 @@ class ExceptionItem:
     owner: str = ""
     line_ids: tuple[str, ...] = field(default=())
     category: ExceptionCategory = ExceptionCategory.SOURCE_DATA
+
+
+class CategorisationState(StrEnum):
+    """Fiscus's own `status` values (v_transactions, verified at fiscus 5b6edca)."""
+
+    CATEGORISED = "categorised"
+    UNCATEGORISED = "uncategorised"  # no Business Unit yet
+    UNKNOWN = "unknown"  # parked on purpose as "Unknown"
+
+
+@dataclass(frozen=True)
+class FiscusTransaction:
+    """One row of a Fiscus transactions export, as given. No business rule applied.
+
+    Identity is (source_system, balance, wise_reference): Fiscus keys rows by
+    (balance_id, wise_reference) and its export carries the balance label, not
+    the ID, so a relabelled balance would break identity (WTW_FISCUS_INTEGRATION §4).
+    The cardholder name (made_by) is not kept; only whether one was present.
+    """
+
+    balance: str
+    wise_reference: str
+    parent_reference: str
+    transaction_type: str  # "payment" | "fee"
+    direction: str  # "in" | "out"
+    timestamp_utc: datetime
+    date: date  # Australia/Sydney calendar date, as Fiscus reports months
+    amount: Decimal  # net_amount: never negative, fees are separate rows
+    currency: str
+    payee: str
+    description: str
+    business_unit_ref: str
+    state: CategorisationState
+    note: str
+    categorised_by: str
+    categorised_at: datetime | None
+    made_by_present: bool
+    source_file: str
+    source_row: int
+    raw_sha256: str
+    entity: str = ""  # set only from a Finance-confirmed balance → entity register
+    source_system: str = "fiscus"
+
+    @property
+    def key(self) -> tuple[str, str, str]:
+        return (self.source_system, self.balance, self.wise_reference)
+
+    @property
+    def period(self) -> str:
+        return self.date.strftime("%Y-%m")
 
 
 MAPPING_STATUSES = ("proposed", "approved", "rejected")

@@ -4,3 +4,5 @@ synthetic-recon,Sales,CC-TEST-SALES-OLD,2026-07-01,2026-09-30,approved,synthetic
 synthetic-recon,Sales,CC-TEST-SALES,2026-10-01,,approved,synthetic fixture approval,finance@example.test
 synthetic-recon,Marketing,CC-TEST-MKT,2026-07-01,,proposed,synthetic proposal,
 synthetic-recon,Operations,CC-TEST-OPS,2026-07-01,,rejected,synthetic rejection,
+fiscus,IT,CC-TEST-IT,2026-07-01,,approved,synthetic fixture approval,finance@example.test
+fiscus,Marketing,CC-TEST-MKT,2026-07-01,,proposed,synthetic proposal,

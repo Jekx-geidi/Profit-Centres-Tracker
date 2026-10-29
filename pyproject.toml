@@ -7,7 +7,9 @@ name = "profit-centres"
 version = "0.1.0"
 description = "Owner register, approval rules and cost-to-revenue links over Geidi's existing finance sources"
 requires-python = ">=3.11"
-dependencies = []
+# tzdata: Fiscus timestamps are UTC and must be read as Australia/Sydney dates;
+# Windows (and slim Linux images) have no system time zone database.
+dependencies = ["tzdata>=2024.1"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
