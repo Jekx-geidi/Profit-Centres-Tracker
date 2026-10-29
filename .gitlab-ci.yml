@@ -28,3 +28,27 @@ checks:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH
+
+# SQL migrations against a throwaway PostgreSQL 15 (Supabase's major version) that exists
+# only for this job. Synthetic seed only; no Supabase project or Geidi database is touched.
+db-migrations:
+  stage: check
+  image: python:3.11
+  services:
+    - name: postgres:15
+      alias: postgres
+  variables:
+    POSTGRES_HOST_AUTH_METHOD: trust  # disposable service container, reachable only from this job
+    PROFIT_CENTRES_TEST_DATABASE_URL: "postgresql://postgres@postgres:5432/postgres"
+  cache:
+    key: pip-$CI_COMMIT_REF_SLUG
+    paths:
+      - .cache/pip
+  before_script:
+    - git config --global --add safe.directory "$CI_PROJECT_DIR"
+    - python -m pip install -e ".[dev,db]"
+  script:
+    - python -m pytest -q tests/test_db_static.py tests/test_db_migrations.py
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH

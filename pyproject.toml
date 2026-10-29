@@ -13,6 +13,8 @@ dependencies = ["tzdata>=2024.1"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+# Only for the database tests (docs/DATABASE.md). The CSV pipeline does not need it.
+db = ["psycopg[binary]>=3.1"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

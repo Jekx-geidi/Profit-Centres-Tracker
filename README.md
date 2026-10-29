@@ -74,9 +74,13 @@ Re-running on the same inputs gives byte-identical files (except the manifest's 
 
 It is a report, not a tool: it has no buttons and records nothing. Missing data reads "Not available", never zero. It comes from the same in-memory run as `run`, so it never disagrees with the CSV outputs. Known limits: no currency conversion; Business Unit only for bank lines (the v0 export has none); centre for accounting lines only from the owner register.
 
+### Database (proposed, not deployed)
+
+`db/migrations/` holds versioned PostgreSQL migrations for a `profit_centres` schema: registers, append-only cost and payment approvals, links, allocations, exceptions, runs and audit, with row-level security on every table. Bank and card lines are stored only as references (no amounts), so they can never be counted as expense, and nothing from WTW/Fiscus is copied. Not applied to any shared database; where it should live (a Supabase development project or the GEIDIMCP-103 replica) is undecided. Design, local testing, security limits and the Supabase procedure: [docs/DATABASE.md](docs/DATABASE.md). The CSV pipeline does not need it.
+
 ### Checks (CI)
 
-`.gitlab-ci.yml` runs on every branch and merge request: the full test suite, `verify-reference-pack` and `validate`, on Python 3.11. It has no deploy stage and needs no credentials; its only network use is installing packages. `tests/test_repo_structure.py` also checks that required files exist, register headers match the code, and no outputs, real decisions or `.env` files are tracked.
+`.gitlab-ci.yml` runs on every branch and merge request: the full test suite, `verify-reference-pack` and `validate`, on Python 3.11; and a `db-migrations` job that runs the database tests against a throwaway `postgres:15` service. It has no deploy stage and needs no credentials; its only network use is installing packages. `tests/test_repo_structure.py` also checks that required files exist, register headers match the code, and no outputs, real decisions or `.env` files are tracked.
 
 ### Windows: long paths
 
@@ -108,6 +112,7 @@ The reference pack has long file names. Cloned into a deeply nested folder, a pa
 | `sources/cw_mirror.py` | 3.2 | Blocked: Octelium access |
 | `sources/entra.py` | 2.4 | Blocked: GEIDIMCP-11 |
 | `sources/fiscus.py` | — | `load_export` reads a downloaded export (synthetic data only so far). Live read blocked: path not agreed with Nicko (WTW_FISCUS_INTEGRATION §5) |
+| `db.py`, `db/migrations/`, `db/seed/` | — | Done and tested on local PostgreSQL. Not deployed (DATABASE.md §1, §7) |
 | `card_spend.py` | — | Done: identity, duplicates, conflicts, fees, entities, totals for Fiscus card spend |
 | `registers/fiscus_balance_entities.csv` | — | Header-only until Finance confirms the entity for each Wise balance (WTW_FISCUS_INTEGRATION F2) |
 | `registers/business_unit_mappings.csv` | — | Header-only until Finance approves mappings (RECONCILIATION_INTEGRATION §9) |
