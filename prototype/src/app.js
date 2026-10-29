@@ -34,7 +34,7 @@ function page() {
 function render(focusSelector = "") {
   const active = /** @type {HTMLElement|null} */ (document.activeElement);
   const selector = focusSelector || (active && active !== document.body ? selectorFor(active) : "");
-  root.innerHTML = renderShell(state, ui, page()).value;
+  root.innerHTML = renderShell(state, { ...ui, darkMode: document.documentElement.dataset.theme === "dark" }, page()).value;
   const target = selector ? /** @type {HTMLElement|null} */ (root.querySelector(selector)) : null;
   if (target) {
     target.focus();

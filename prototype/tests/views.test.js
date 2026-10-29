@@ -181,7 +181,9 @@ test("the prototype cannot reach any service", () => {
     const text = readFileSync(join(ROOT, file), "utf-8");
     assert.doesNotMatch(text, /https?:\/\/(?!www\.w3)/i, file);
     assert.doesNotMatch(text, /service_role|postgres(ql)?:\/\/|supabase\.co|apikey|Bearer /i, file);
-    assert.doesNotMatch(text, /XMLHttpRequest|WebSocket|sendBeacon|localStorage|indexedDB/, file);
+    assert.doesNotMatch(text, /XMLHttpRequest|WebSocket|sendBeacon|indexedDB/, file);
+    // Only the theme bootstrap may persist its tested light/dark preference.
+    if (file.replaceAll('\\', '/') !== 'src/theme.js') assert.doesNotMatch(text, /localStorage/, file);
   }
   const provider = readFileSync(join(ROOT, "src/data/provider.js"), "utf-8");
   assert.match(provider, /only reads a local file beside the page/);

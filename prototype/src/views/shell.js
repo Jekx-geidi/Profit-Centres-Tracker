@@ -23,7 +23,7 @@ export function periodLabel(period) {
 
 /**
  * @param {import("../store.js").State} state
- * @param {{route: string, navOpen: boolean}} ui
+ * @param {{route: string, navOpen: boolean, darkMode?: boolean}} ui
  * @param {any} content Safe HTML for the page
  */
 export function renderShell(state, ui, content) {
@@ -34,7 +34,8 @@ export function renderShell(state, ui, content) {
 <div class="banner" role="note"><strong>Demonstration only.</strong> Synthetic data. Actions are simulated in this tab and
   never saved or sent. The role switcher is not a sign-in and is not security.</div>
 <header class="top">
-  <div class="brand"><img class="logo" src="assets/profit-centres-logo.svg" alt="Geidi Profit Centres" width="744" height="256"><span class="sub">within a unified WTW/Fiscus finance workspace (prototype)</span></div>
+  <div class="brand"><img class="logo logo-light" src="assets/profit-centres-logo.svg" alt="Geidi Profit Centres" width="744" height="256"><img class="logo logo-dark" src="assets/profit-centres-logo-dark.svg" alt="Geidi Profit Centres" width="744" height="256"></div>
+  <div class="header-actions">
   <form class="controls" data-form="context" aria-label="Demonstration context">
     <label>Demo role (not a sign-in)
       <select name="role" data-action="set-role">${Object.entries(ROLES).map(([key, r]) =>
@@ -46,6 +47,8 @@ export function renderShell(state, ui, content) {
       <select name="period" data-action="set-period">${state.data.meta.periods.map((p) =>
         html`<option value="${p}" ${state.period === p ? html`selected` : ""}>${periodLabel(p)}</option>`)}</select></label>
   </form>
+  <button type="button" class="theme-toggle" data-action="toggle-theme" aria-label="Dark mode" aria-pressed="${ui.darkMode ? "true" : "false"}" title="Switch to ${ui.darkMode ? "light" : "dark"} mode"><span class="theme-moon">${icon("moon")}</span><span class="theme-sun">${icon("sun-2")}</span></button>
+  </div>
 </header>
 <div class="layout">
   <nav class="side" aria-label="Main">
