@@ -1,4 +1,4 @@
-"""Command line: `python -m profit_centres validate|run|review|load-db|verify-reference-pack`.
+"""Command line: `python -m profit_centres validate|run|review|load-db|review-db|verify-reference-pack`.
 
 validate, run, review and verify-reference-pack read local files only and never open a
 database connection. load-db is the one explicit, opt-in command that writes to a
@@ -15,12 +15,15 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from profit_centres import approvals, card_spend, classify, decisions, ledger, mappings, owners, persistence, review, revenue
+from profit_centres import (
+    approvals, card_spend, classify, decisions, ledger, mappings, owners, persistence, reporting, review, revenue,
+)
 from profit_centres.audit import verify_checksums, write_manifest
 from profit_centres.pipeline import Pipeline, PipelineError, build, previous_period, validate_registers
 
 REFERENCE_PACK_MANIFEST = Path("docs/Profit_Centres_AI_Reference_Pack/FILE_MANIFEST_SHA256.txt")
 DATABASE_URL_ENV = "PROFIT_CENTRES_DATABASE_URL"
+REPORTING_URL_ENV = "PROFIT_CENTRES_REPORTING_DATABASE_URL"
 
 _previous_period = previous_period  # kept for callers of the earlier name
 
@@ -157,6 +160,57 @@ def cmd_load_db(args) -> int:
     return 0
 
 
+def cmd_review_db(args) -> int:
+    from profit_centres._io import parse_period
+    from profit_centres.audit import sha256_file
+
+    try:
+        parse_period(args.month)
+    except ValueError as exc:
+        print(f"--month: {exc}", file=sys.stderr)
+        return 2
+    dsn = os.environ.get(REPORTING_URL_ENV)
+    if not dsn:
+        print(f"{REPORTING_URL_ENV} is not set. Set it in your own shell to a read-only reporting login "
+              "(docs/DATABASE.md section 10). Nothing was read.", file=sys.stderr)
+        return 2
+    try:
+        import psycopg
+    except ImportError:
+        print('psycopg is not installed: pip install -e ".[db]"', file=sys.stderr)
+        return 2
+    try:
+        with psycopg.connect(dsn, autocommit=False, application_name="profit-centres-review-db", connect_timeout=10) as conn:
+            conn.read_only = True
+            conn.isolation_level = psycopg.IsolationLevel.REPEATABLE_READ
+            try:
+                report = reporting.fetch(conn, args.month)
+            finally:
+                conn.rollback()  # nothing to keep: the transaction was read-only
+    except reporting.ReportError as err:
+        print(f"Report refused: {err}. Nothing was read.", file=sys.stderr)
+        return 1
+    except psycopg.OperationalError:
+        print(f"Could not connect to the database named by {REPORTING_URL_ENV} (details withheld).", file=sys.stderr)
+        return 2
+    except psycopg.Error as err:
+        print(f"Report failed (SQLSTATE {err.sqlstate}): {err.diag.message_primary or type(err).__name__}", file=sys.stderr)
+        return 1
+
+    folder: Path = args.out / "db-reviews" / args.month
+    folder.mkdir(parents=True, exist_ok=True)
+    page = folder / "index.html"
+    page.write_text(reporting.render(report), encoding="utf-8", newline="\n")
+    manifest = {
+        "month": args.month, "viewer": report.actor, "roles": report.roles, "schema_migrations": report.versions,
+        "runs": [str(r[0]) for r in report.runs], "expense_lines": len(report.lines),
+        "open_exceptions": sum(1 for x in report.exceptions if x["status"] == "open"), "page_sha256": sha256_file(page),
+    }
+    (folder / "report_manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print(f"Database review page for {args.month}: {page}")
+    return 0
+
+
 def cmd_verify_reference_pack(args) -> int:
     if not args.manifest.is_file():
         print(f"{args.manifest}: not found", file=sys.stderr)
@@ -199,6 +253,9 @@ def main(argv: list[str] | None = None) -> int:
     load = sub.add_parser("load-db", help=f"opt-in: load one validated run into PostgreSQL named by ${DATABASE_URL_ENV}")
     _add_inputs(load)
     load.add_argument("--dry-run", action="store_true", help="validate and count what would be loaded; connect to nothing")
+    review_db = sub.add_parser("review-db", help=f"opt-in: read-only review page from PostgreSQL named by ${REPORTING_URL_ENV}")
+    review_db.add_argument("--month", required=True, help="month to report, YYYY-MM")
+    review_db.add_argument("--out", type=Path, default=Path("outputs"))
 
     verify = sub.add_parser("verify-reference-pack", help="check the reference pack against its SHA-256 manifest")
     verify.add_argument("--manifest", type=Path, default=REFERENCE_PACK_MANIFEST)
@@ -209,6 +266,7 @@ def main(argv: list[str] | None = None) -> int:
         "run": cmd_run,
         "review": cmd_review,
         "load-db": cmd_load_db,
+        "review-db": cmd_review_db,
         "verify-reference-pack": cmd_verify_reference_pack,
     }[args.command](args)
 

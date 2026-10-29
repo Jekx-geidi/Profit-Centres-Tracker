@@ -1,6 +1,6 @@
 # Profit Centres: database foundation
 
-**Status:** 2026-10-29. Migrations 0001–0008 and an opt-in loader (§9), written and tested on a local, disposable PostgreSQL 16 only. **Not deployed anywhere.** No Supabase project was created and no Geidi database was touched. The role model is **proposed** until Finance confirms who may do what.
+**Status:** 2026-10-29. Migrations 0001–0009, an opt-in loader (§9) and a read-only database review (§10), written and tested on a local, disposable PostgreSQL 16 only. **Not deployed anywhere.** No Supabase project was created and no Geidi database was touched. The role model is **proposed** until Finance confirms who may do what.
 
 The offline CSV pipeline (`run`, `review`) does not use the database and is unchanged. `load-db` is the one explicit command that writes to it (§9).
 
@@ -169,7 +169,7 @@ Only after Paul or Nicko approve the location (§1) and Wayne reviews this desig
    Or paste each file, in order, into the SQL editor. To use the Supabase CLI (`supabase db push`), copy the files into `supabase/migrations/` with timestamp prefixes, keeping the same order.
 4. **Check the result:**
    ```sql
-   select * from profit_centres.schema_migrations order by version;           -- 0001 … 0008
+   select * from profit_centres.schema_migrations order by version;           -- 0001 … 0009
    select relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = 'profit_centres' and c.relkind = 'r' and not c.relrowsecurity;  -- no rows
    select * from information_schema.role_table_grants
@@ -272,3 +272,78 @@ Output is counts per table and status. The connection string, file paths outside
 - The loader requires the database's applied migrations to equal `db/migrations` exactly, and refuses otherwise.
 - Migration **0008** adds the three coding columns (default `''`, so it applies to an existing 0007 database) and replaces `load_expense_line` and `record_evidence`. Their signatures are unchanged.
 - **0008 also fixes a 0007 permission bug.** Finance could not insert ownership, mappings or account→entity rows, because the overlap triggers called a function the app may not execute. The trigger functions now run with owner rights. The helper stays owner-only, since it builds SQL from its arguments.
+
+## 10. Read-only database review (Phase 1.5C)
+
+`python -m profit_centres review-db --month YYYY-MM` writes `outputs/db-reviews/<month>/index.html` and a `report_manifest.json` from what is stored. It uses the CSV review page's design.
+
+The CSV `review` is unchanged and remains the only way to see card spend amounts and Business Units, which the database deliberately does not store.
+
+### How it reads
+
+- **One transaction:** read-only, at REPEATABLE READ, so the whole page comes from one snapshot. It always ends in a rollback.
+- **No writes at all:** no inserts, no migrations, no imports.
+- **A separate variable:** the connection string comes only from `PROFIT_CENTRES_REPORTING_DATABASE_URL`, which is distinct from the loader's variable, so the loader's write-capable login is never reused. It is never printed or written to the manifest.
+- **Preflight refuses:**
+  - a superuser or a BYPASSRLS role;
+  - the schema owner;
+  - a client-set `request.jwt.claims`;
+  - a login with no role in `user_roles`;
+  - a migration mismatch;
+  - **any login that can write to `profit_centres`**.
+
+### Reporting logins (set-up)
+
+Migration **0009** adds `profit_centres_reader`: USAGE, SELECT on every table, and EXECUTE on the read-only functions. Nothing else. A reporting login belongs to that role only, and is named by the person's UPN, so `current_actor()` (the login name) matches `user_roles`:
+
+```sql
+create role "finance.person@geidi.example" login password '<from your secret store>';
+grant profit_centres_reader to "finance.person@geidi.example";
+-- an admin records what the person may see (Finance's decision):
+insert into profit_centres.user_roles (actor, role) values ('finance.person@geidi.example', 'finance');
+```
+
+```sh
+export PROFIT_CENTRES_REPORTING_DATABASE_URL='postgresql://finance.person%40geidi.example:<password>@<host>:5432/<db>'
+python -m profit_centres review-db --month 2026-10
+```
+
+### What each role sees (RLS, unchanged)
+
+| | finance | reviewer | cost_owner | no role |
+|---|---|---|---|---|
+| Expense lines, ownership, centres, mappings, exceptions, runs | ✓ | ✓ | ✓ | refused |
+| Cost decisions | all | all | **own only**; others' lines show "Not visible to your role" | refused |
+| Decision-history integrity check | ✓ | ✓ | not available (it needs every decision) | refused |
+| Evidence-reference counts | ✓ | not available | not available | refused |
+
+### What the page shows, and what it cannot
+
+| Metric | Source | Notes |
+|---|---|---|
+| Expense totals per currency | `expense_lines` for the month | Each line once, however often imported. Currencies never added together |
+| Ownership coverage | `ownership_assignments`, same matching as `accountable_owner()` | An entity-specific assignment matches only lines whose entity Finance has confirmed |
+| Centre coverage | the owner's approved default centre, or the latest allocation | Otherwise "Unallocated" |
+| Approval status | latest decision per line; otherwise a covering rule (`rule_covers`); otherwise "Awaiting decision" | Rule notes such as "revoked" are not reproduced |
+| Business Unit mapping | the mapping register in force that month | **Card spend by Business Unit: not available.** Evidence keeps no Business Unit (Fiscus is its source) |
+| Bank and card evidence | `evidence_references` (Finance only) | **Counts only.** No amounts are stored, so card or bank spend totals are not available and are never expense |
+| Open and resolved exceptions | `financial_exceptions` | Account identifiers appear only as pseudonyms |
+| Run provenance | `processing_runs`, `run_inputs` | Every run that touched the month, failed ones included, with input SHA-256s |
+| Data completeness | derived | No run, only failed runs, several runs, unconfirmed entities, hidden decisions, no approved mapping |
+
+Timestamps are shown in UTC whatever the server's time zone. The same database state and role give the same bytes.
+
+### Security findings fixed in 0009
+
+- **`effective_cost_decisions` bypassed RLS.** A view runs with its owner's rights by default, so any user, even one with no role, could read every cost decision through it. It is now `security_invoker`. A regression test covers it, and a static check requires `security_invoker` on every view in the migrations.
+
+### Limits
+
+- The page does not reproduce the CSV page's "covered by rule" notes for revoked or expired rules; it shows the decision, the covering rule, or "Awaiting decision".
+- The integrity check is an invoker function. A cost owner would see only their own rows and get false results, so it runs only for roles that see every decision.
+- No per-entity restriction yet: every role with access sees every entity's lines (§6).
+- Owners' default centres are used for centre coverage; there is no centre per expense line otherwise.
+
+### Next
+
+Merge the CSV and database review pages into one view where the stored data allows, once Finance has used both. Add a centre-per-line decision (allocation or owner default) once GEIDIMCP-48 sets the centres.

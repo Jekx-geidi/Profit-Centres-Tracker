@@ -41,6 +41,10 @@ python -m venv .venv
 # The database is named only by $PROFIT_CENTRES_DATABASE_URL in your own shell; run and review never use it.
 .venv/Scripts/python -m profit_centres load-db --v0 path/to/cost-review-v0.csv --period 2026-10 --dry-run
 
+# Opt-in: read-only review page from the database (docs/DATABASE.md section 10) -> outputs/db-reviews/2026-10/index.html
+# Needs a login in profit_centres_reader only, named by $PROFIT_CENTRES_REPORTING_DATABASE_URL in your own shell.
+.venv/Scripts/python -m profit_centres review-db --month 2026-10
+
 # Check the reference pack against its SHA-256 manifest
 .venv/Scripts/python -m profit_centres verify-reference-pack
 
@@ -116,8 +120,9 @@ The reference pack has long file names. Cloned into a deeply nested folder, a pa
 | `sources/cw_mirror.py` | 3.2 | Blocked: Octelium access |
 | `sources/entra.py` | 2.4 | Blocked: GEIDIMCP-11 |
 | `sources/fiscus.py` | — | `load_export` reads a downloaded export (synthetic data only so far). Live read blocked: path not agreed with Nicko (WTW_FISCUS_INTEGRATION §5) |
-| `db.py`, `db/migrations/`, `db/seed/` | — | Done and tested on local PostgreSQL (0001–0008). Not deployed (DATABASE.md §1, §7) |
+| `db.py`, `db/migrations/`, `db/seed/` | — | Done and tested on local PostgreSQL (0001–0009). Not deployed (DATABASE.md §1, §7) |
 | `persistence.py` | — | Opt-in loader (`load-db`): payload, preflight, one-transaction import. Tested on local PostgreSQL (DATABASE.md §9) |
+| `reporting.py` | 5.1 (database) | Opt-in read-only review (`review-db`) as a reader-only login under RLS. Tested on local PostgreSQL (DATABASE.md §10) |
 | `card_spend.py` | — | Done: identity, duplicates, conflicts, fees, entities, totals for Fiscus card spend |
 | `registers/fiscus_balance_entities.csv` | — | Header-only until Finance confirms the entity for each Wise balance (WTW_FISCUS_INTEGRATION F2) |
 | `registers/business_unit_mappings.csv` | — | Header-only until Finance approves mappings (RECONCILIATION_INTEGRATION §9) |

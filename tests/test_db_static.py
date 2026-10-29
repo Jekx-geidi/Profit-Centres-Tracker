@@ -107,3 +107,17 @@ def test_bad_migration_names_are_refused(tmp_path):
     (tmp_path / "0003_gap.sql").rename(tmp_path / "0002_Bad-Name.sql")
     with pytest.raises(ValueError, match="NNNN_lower_snake"):
         db.migration_files(tmp_path)
+
+
+def test_every_view_runs_with_the_callers_rights():
+    """A view runs with its owner's rights by default, which bypasses RLS (fixed in 0009)."""
+    views = re.findall(r"create (?:or replace )?view (profit_centres\.\w+)", ALL)
+    assert views
+    for view in views:
+        assert re.search(rf"alter view {re.escape(view)} set \(security_invoker = true\)", ALL), view
+
+
+def test_reporting_role_gets_no_write_privilege():
+    reporting = SQL["0009_reporting_access.sql"].lower()
+    for privileges in re.findall(r"grant\s+([^;']*?)\s+on\s[^;]*?to profit_centres_reader", reporting):
+        assert set(re.findall(r"[a-z]+", privileges)) <= {"usage", "select", "execute"}, privileges

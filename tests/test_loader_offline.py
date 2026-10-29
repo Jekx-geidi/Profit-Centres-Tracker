@@ -167,3 +167,40 @@ def test_connection_string_is_never_printed(monkeypatch, capsys):
     assert main(["--registers", str(REGISTERS), "load-db", "--v0", str(V0), "--period", "2026-10"]) == 2
     captured = capsys.readouterr()
     assert "hunter2" not in captured.out + captured.err and "secret-host" not in captured.out + captured.err
+
+
+# --- review-db is opt-in too ---
+
+def test_csv_commands_ignore_the_reporting_variable(no_database, monkeypatch, tmp_path):
+    from profit_centres.__main__ import REPORTING_URL_ENV
+    monkeypatch.setenv(REPORTING_URL_ENV, "postgresql://must-not-be-used@invalid/none")
+    for command in ("run", "review"):
+        assert main(["--registers", str(REGISTERS), command, "--v0", str(V0), "--period", "2026-10", "--out", str(tmp_path)]) == 0
+    assert main(["--registers", str(REGISTERS), "load-db", "--v0", str(V0), "--period", "2026-10", "--dry-run"]) == 0
+    assert no_database == []
+
+
+def test_review_db_checks_month_and_variable_before_reading(no_database, monkeypatch, capsys):
+    from profit_centres.__main__ import REPORTING_URL_ENV
+    assert main(["review-db", "--month", "2026-13"]) == 2
+    monkeypatch.delenv(REPORTING_URL_ENV, raising=False)
+    assert main(["review-db", "--month", "2026-10"]) == 2
+    assert "is not set" in capsys.readouterr().err
+    assert no_database == []
+
+
+def test_review_db_never_prints_the_connection_string(monkeypatch, capsys):
+    from profit_centres.__main__ import REPORTING_URL_ENV
+    fake = types.ModuleType("psycopg")
+
+    class OperationalError(Exception):
+        pass
+
+    def connect(*args, **kwargs):
+        raise OperationalError("could not connect to reader-host with password s3cret")
+    fake.connect, fake.OperationalError, fake.Error = connect, OperationalError, Exception
+    monkeypatch.setitem(sys.modules, "psycopg", fake)
+    monkeypatch.setenv(REPORTING_URL_ENV, "postgresql://reader:s3cret@reader-host/db")
+    assert main(["review-db", "--month", "2026-10"]) == 2
+    captured = capsys.readouterr()
+    assert "s3cret" not in captured.out + captured.err and "reader-host" not in captured.out + captured.err
