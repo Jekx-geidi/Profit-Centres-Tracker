@@ -1,0 +1,5 @@
+rule_id,owner_upn,subject,entity,max_amount,currency,tolerance_pct,valid_from,valid_to,created_by,revoked_at
+R-101,alex.rivera@example.test,Cirrus Cloud Hosting,,1200.00,AUD,5,2026-07-01,2026-12-31,alex.rivera@example.test,
+R-102,sam.chen@example.test,Lumen Licences,,500.00,AUD,0,2026-07-01,2026-12-31,sam.chen@example.test,2026-10-01
+R-103,jordan.lee@example.test,Atlas Telecom,,300.00,AUD,0,2026-07-01,2026-09-30,jordan.lee@example.test,
+R-104,alex.rivera@example.test,Nimbus Backup,,210.00,AUD,0,2026-07-01,2026-12-31,alex.rivera@example.test,

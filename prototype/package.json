@@ -1,0 +1,9 @@
+{
+  "name": "profit-centres-finance-prototype",
+  "private": true,
+  "description": "Frontend-only demonstration on synthetic data. No dependencies; tests use Node's built-in runner.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"tests/*.test.js\""
+  }
+}

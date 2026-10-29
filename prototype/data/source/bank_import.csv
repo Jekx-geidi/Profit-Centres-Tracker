@@ -1,0 +1,6 @@
+source_system,account_ref,source_id,source_version,entity,date,direction,amount,currency,transaction_type,status,counterparty,description,parent_source_id,business_unit_ref,matched_system,matched_document_id,match_method,match_confidence,evidence
+demo-bank,DEMO-OPS-PHP,B-9001,1,Southwind Synthetic Inc,2026-10-16,out,42000.00,PHP,payment,reconciled,Harbor Contractors,transfer out,,,xero,SYN-202610-03,bank-rec,high,synthetic
+demo-bank,DEMO-OPS-USD,B-9002,1,Eastwind Synthetic LLC,2026-10-18,out,950.00,USD,payment,suggested,Beacon Security,card settlement,,,xero,SYN-202610-05,amount-and-date,medium,synthetic
+demo-bank,DEMO-OPS-AUD,B-9003,1,Northwind Synthetic Pty Ltd,2026-10-19,out,37.40,AUD,payment,reconciled,Courier Demo,courier,,,,,,,synthetic
+demo-bank,DEMO-OPS-AUD,B-9004,1,Northwind Synthetic Pty Ltd,2026-10-20,out,5000.00,AUD,transfer,reconciled,Southwind Synthetic Inc,intercompany float,,,,,,,synthetic
+demo-bank,DEMO-OPS-AUD,B-9005,1,Northwind Synthetic Pty Ltd,2026-10-22,in,120.00,AUD,refund,reconciled,Cirrus Cloud Hosting,outage credit,,,,,,,synthetic

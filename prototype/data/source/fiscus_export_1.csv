@@ -1,0 +1,11 @@
+﻿date,type,wise_reference,parent_reference,balance,direction,net_amount,currency,payee,made_by,description,business_unit,status,note,categorised_by,categorised_at
+2026-10-02T01:00:00.000Z,payment,W-5001,,Demo Card – AUD,out,129.00,AUD,Cirrus Cloud Hosting,Demo Cardholder,,IT,categorised,,fiscus.owner.demo@example.test,2026-10-25T00:00:00.000Z
+2026-10-02T01:00:00.000Z,fee,FEE-W-5001,W-5001,Demo Card – AUD,out,2.58,AUD,Wise,Demo Cardholder,,IT,categorised,,fiscus.owner.demo@example.test,2026-10-25T00:00:00.000Z
+2026-10-04T03:00:00.000Z,payment,W-5002,,Demo Card – AUD,out,64.90,AUD,Pixel Ads Network,Demo Cardholder,,Marketing,categorised,,fiscus.owner.demo@example.test,2026-10-25T00:00:00.000Z
+2026-10-06T03:00:00.000Z,payment,W-5003,,Demo Card – USD,out,220.00,USD,Vertex Analytics,Demo Cardholder,,Sales,categorised,,fiscus.owner.demo@example.test,2026-10-25T00:00:00.000Z
+2026-10-08T03:00:00.000Z,payment,W-5004,,Demo Card – AUD,out,48.50,AUD,Corner Cafe,Demo Cardholder,,,uncategorised,,,
+2026-10-09T03:00:00.000Z,payment,W-5005,,Demo Card – AUD,out,310.00,AUD,Rideshare Demo,Demo Cardholder,,Unknown,unknown,,fiscus.owner.demo@example.test,2026-10-25T00:00:00.000Z
+2026-10-11T03:00:00.000Z,payment,W-5006,,Demo Card – AUD,out,95.00,AUD,Atlas Telecom,Demo Cardholder,,Operations,categorised,,fiscus.owner.demo@example.test,2026-10-25T00:00:00.000Z
+2026-10-14T03:00:00.000Z,payment,W-5007,,Demo Personal – AUD,out,40.00,AUD,Bookshop Demo,Demo Cardholder,,IT,categorised,,fiscus.owner.demo@example.test,2026-10-25T00:00:00.000Z
+2026-09-30T14:30:00.000Z,payment,W-5008,,Demo Card – AUD,out,18.00,AUD,Parking Demo,Demo Cardholder,UTC 30 Sep is 1 Oct in Sydney,Sales,categorised,,fiscus.owner.demo@example.test,2026-10-25T00:00:00.000Z
+2026-09-12T03:00:00.000Z,payment,W-4901,,Demo Card – AUD,out,75.00,AUD,Pixel Ads Network,Demo Cardholder,,Marketing,categorised,,fiscus.owner.demo@example.test,2026-10-25T00:00:00.000Z

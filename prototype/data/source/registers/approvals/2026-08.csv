@@ -1,0 +1,8 @@
+period,line_id,owner_upn,decision,rule_id,decided_at,channel,note
+2026-08,el_4796aac2d79feff7,alex.rivera@example.test,approved,,2026-09-02T09:00:00+08:00,demo-review,
+2026-08,el_e9ef6ae4fd1fe4a1,sam.chen@example.test,approved,,2026-09-03T10:00:00+08:00,demo-review,
+2026-08,el_a5acea67ac5d2b7a,priya.nair@example.test,approved,,2026-09-04T11:00:00+08:00,demo-review,
+2026-08,el_93ca2037ccf23a18,jordan.lee@example.test,approved,,2026-09-05T12:00:00+08:00,demo-review,
+2026-08,el_7e98a287df049690,morgan.diaz@example.test,approved,,2026-09-06T13:00:00+08:00,demo-review,
+2026-08,el_40751391c2ff1944,morgan.diaz@example.test,approved,,2026-09-07T14:00:00+08:00,demo-review,
+2026-08,el_1055e3d810a50c3d,alex.rivera@example.test,approved,,2026-09-08T15:00:00+08:00,demo-review,

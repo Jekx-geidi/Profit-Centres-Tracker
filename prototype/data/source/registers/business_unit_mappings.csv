@@ -1,0 +1,6 @@
+source_system,source_business_unit,centre_ref,effective_from,effective_to,status,evidence,approved_by
+fiscus,IT,CC-DEMO-IT,2026-07-01,,approved,synthetic approval,finance.demo@example.test
+fiscus,Sales,CC-DEMO-SALES-OLD,2026-07-01,2026-08-31,approved,synthetic approval,finance.demo@example.test
+fiscus,Sales,CC-DEMO-SALES,2026-09-01,,approved,synthetic approval,finance.demo@example.test
+fiscus,Marketing,CC-DEMO-MKT,2026-07-01,,proposed,synthetic proposal,
+fiscus,Operations,CC-DEMO-OPS,2026-07-01,,rejected,synthetic: awaiting GEIDIMCP-48,

@@ -1,0 +1,9 @@
+subject,entity,owner_upn,centre_ref,evidence,confidence,effective_from,effective_to,assigned_by
+Cirrus Cloud Hosting,,alex.rivera@example.test,CC-DEMO-IT,synthetic: platform lead,high,2026-01-01,,finance.demo@example.test
+Nimbus Backup,,alex.rivera@example.test,CC-DEMO-IT,synthetic: platform lead,high,2026-01-01,,finance.demo@example.test
+Lumen Licences,Northwind Synthetic Pty Ltd,sam.chen@example.test,,synthetic: licence register,medium,2026-01-01,,finance.demo@example.test
+Atlas Telecom,,jordan.lee@example.test,CC-DEMO-OPS,synthetic: telecom contract,high,2026-01-01,,finance.demo@example.test
+Harbor Contractors,,priya.nair@example.test,CC-DEMO-OPS,synthetic: delivery manager,high,2026-01-01,,finance.demo@example.test
+Beacon Security,,morgan.diaz@example.test,CC-DEMO-IT,synthetic: security lead,high,2026-01-01,,finance.demo@example.test
+Vertex Analytics,,morgan.diaz@example.test,,synthetic: analytics trial,medium,2026-01-01,,finance.demo@example.test
+Keystone Legal,,sam.chen@example.test,,"synthetic: proposed, unconfirmed",low,2026-01-01,,finance.demo@example.test

@@ -29,6 +29,17 @@ checks:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH
 
+# The Phase 1.6A browser prototype: Node's built-in test runner, no npm install, no network.
+prototype:
+  stage: check
+  image: node:22-alpine
+  script:
+    - cd prototype
+    - node --test "tests/*.test.js"
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
+
 # Database, loader, reporting and security tests against a throwaway PostgreSQL that exists only
 # for this job: 15 (Supabase's major version) and 16. Synthetic seed only; no Supabase project
 # or Geidi database is touched. The tests create the gateway, pipeline and reader logins they need.
