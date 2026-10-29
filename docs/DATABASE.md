@@ -1,8 +1,8 @@
 # Profit Centres: database foundation
 
-**Status:** 2026-10-29. Migrations written and tested on a local, disposable PostgreSQL 16 only. **Not deployed anywhere.** No Supabase project was created and no Geidi database was touched. The role model is **proposed** until Finance confirms who may do what.
+**Status:** 2026-10-29. Migrations 0001–0008 and an opt-in loader (§9), written and tested on a local, disposable PostgreSQL 16 only. **Not deployed anywhere.** No Supabase project was created and no Geidi database was touched. The role model is **proposed** until Finance confirms who may do what.
 
-The offline CSV pipeline (`run`, `review`) does not use the database and is unchanged.
+The offline CSV pipeline (`run`, `review`) does not use the database and is unchanged. `load-db` is the one explicit command that writes to it (§9).
 
 ## 1. Where it should live (undecided)
 
@@ -169,7 +169,7 @@ Only after Paul or Nicko approve the location (§1) and Wayne reviews this desig
    Or paste each file, in order, into the SQL editor. To use the Supabase CLI (`supabase db push`), copy the files into `supabase/migrations/` with timestamp prefixes, keeping the same order.
 4. **Check the result:**
    ```sql
-   select * from profit_centres.schema_migrations order by version;           -- 0001 … 0007
+   select * from profit_centres.schema_migrations order by version;           -- 0001 … 0008
    select relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = 'profit_centres' and c.relkind = 'r' and not c.relrowsecurity;  -- no rows
    select * from information_schema.role_table_grants
@@ -195,3 +195,80 @@ Only after Paul or Nicko approve the location (§1) and Wayne reviews this desig
 | How sign-in identity maps to register UPNs (Entra, Supabase Auth) | Wayne, Sir Jun |
 | Real centres (GEIDIMCP-48), entities, owners and mappings | Nicko, Finance |
 | Security review of this schema before any shared deployment | Wayne |
+| How Finance wants corrected source lines handled (the loader never replaces one) | Finance |
+
+## 9. Loading a pipeline run (Phase 1.5B)
+
+`python -m profit_centres load-db` is the **only** command that writes to a database, and only when asked. `run`, `review`, `validate` and `verify-reference-pack` never open a connection, even when the database variable is set (tested).
+
+### What it writes, and what it never writes
+
+```
+CSV inputs ──► pipeline.build (the same validation as run/review) ──► persistence.build_payload ──► persistence.load
+                                                                      (pure, deterministic)          (one transaction)
+```
+
+| Written | How |
+|---|---|
+| `processing_runs`, `run_inputs` | One run per import, with each input's SHA-256 (the run manifest) |
+| `expense_lines` | `load_expense_line`, with original coding (`tracking`, `recurring_class`, `internal_or_passthrough`, migration 0008) and a fingerprint of every field. A confirmed legal entity is linked only by an exact name match; proposed ones are not used |
+| `evidence_references` | `record_evidence`: every bank-import version and every Fiscus row, as **key + fingerprint only**. The Fiscus fingerprint deliberately leaves out the cardholder |
+| `financial_exceptions` | `raise_exception_once` (0008): an identical open exception is not raised again. Account labels are replaced by `account:<hash>` / `evidence:<hash>`, because every role can read exceptions; Finance follows `evidence_reference_id` to the row only it can read. Evidence conflicts are raised by the database itself, so the pipeline's copy of those is not sent twice |
+
+**Never written:** ownership, mappings, entities, centres or rules (Finance's, under RLS), cost decisions (owners'), payment decisions, allocations or links. Nothing is inferred to fill them.
+
+**Results per row:** `inserted`, `unchanged` (an identical re-import) or `conflict` (the source changed). On a conflict the stored version is kept, a `conflicting_records` exception is raised, and nothing is overwritten.
+
+### Set-up (a database administrator, once per database)
+
+```sql
+-- A login with no special attributes: not superuser, not BYPASSRLS, not the schema owner.
+create role pc_pipeline login password '<from your secret store>';
+grant profit_centres_app to pc_pipeline;
+-- An admin (through the app) or the owner records its application role:
+insert into profit_centres.user_roles (actor, role) values ('pc_pipeline', 'pipeline');
+```
+
+The loader's identity is its **login name** (`session_user`). It refuses to run if it is:
+- a superuser or a BYPASSRLS role;
+- the schema owner;
+- carrying a client-set `request.jwt.claims`;
+- without an active `pipeline` role;
+- connected to a database whose applied migrations differ from `db/migrations`.
+
+It never switches to a stronger role to get past a refusal.
+
+### Running an import
+
+```sh
+pip install -e ".[db]"
+# Validate and count first. Nothing is contacted:
+python -m profit_centres load-db --v0 cost-review-v0.csv --period 2026-10 --fiscus fiscus-2026-10.csv --dry-run
+# Then, with the connection string only in your own shell (never a flag, never a file in the repo):
+export PROFIT_CENTRES_DATABASE_URL='postgresql://pc_pipeline:<password>@<host>:5432/<db>'
+python -m profit_centres load-db --v0 cost-review-v0.csv --period 2026-10 --fiscus fiscus-2026-10.csv
+```
+
+Output is counts per table and status. The connection string, file paths outside the file name, account labels and row values are never printed. Database errors are reported by SQLSTATE and primary message only, never by `DETAIL`, which can quote row values.
+
+### When something fails
+
+- **Invalid input:** stops before any connection, exactly as `run` would.
+- **Refused connection** (role, version, identity): exit 1, nothing written.
+- **Database rejects a row** (a constraint, a type): the whole import rolls back. A bare `failed` run with only the SQLSTATE is recorded, so the attempt is visible. Fix the input or the register and run the import again; re-running is safe.
+- **Connection fails:** exit 2, "details withheld".
+- Two imports at once are serialised by an advisory lock.
+
+### Limits
+
+- Exceptions from earlier imports are not closed when a later import no longer raises them; Finance resolves them.
+- A changed expense line is never replaced; correcting a source line needs a new source line, or a decision on how Finance wants corrections handled.
+- Superseded bank versions are stored as separate evidence references. There is no "current version" flag in the database yet.
+- The Fiscus fingerprint covers payee and description text, so re-categorising in Fiscus between two exports shows as a conflict (as in the CSV pipeline). An `updated_at` from Fiscus would fix this (WTW_FISCUS_INTEGRATION N4).
+- Only the CLI is supported; there is no service or schedule.
+
+### Migration compatibility
+
+- The loader requires the database's applied migrations to equal `db/migrations` exactly, and refuses otherwise.
+- Migration **0008** adds the three coding columns (default `''`, so it applies to an existing 0007 database) and replaces `load_expense_line` and `record_evidence`. Their signatures are unchanged.
+- **0008 also fixes a 0007 permission bug.** Finance could not insert ownership, mappings or account→entity rows, because the overlap triggers called a function the app may not execute. The trigger functions now run with owner rights. The helper stays owner-only, since it builds SQL from its arguments.

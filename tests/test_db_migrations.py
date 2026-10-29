@@ -107,7 +107,8 @@ def test_clean_migration_creates_everything(empty_database):
     with superuser(empty_database) as c:
         assert db.apply(c, db.migration_files()) == [p.name for p in db.migration_files()]
         versions = [r[0] for r in c.execute("select version from profit_centres.schema_migrations order by version")]
-        assert versions == [f"{i:04d}" for i in range(1, 8)]
+        assert versions == [p.name[:4] for p in db.migration_files()]  # every file, in order
+        assert versions[:7] == [f"{i:04d}" for i in range(1, 8)]
         tables = {r[0] for r in c.execute("select tablename from pg_tables where schemaname = 'profit_centres'")}
         assert {"legal_entities", "cost_centres", "business_unit_mappings", "ownership_assignments",
                 "cost_approval_rules", "cost_approval_decisions", "payment_approval_decisions", "evidence_references",
@@ -524,3 +525,26 @@ def test_today_is_not_used_for_any_financial_date(database):
         assert c.execute("select period from profit_centres.expense_lines where line_id = %s", (CLOUD_LINE,)).fetchone()[0] == "2026-10"
         assert date(2026, 10, 3) == c.execute("select line_date from profit_centres.expense_lines where line_id = %s",
                                               (CLOUD_LINE,)).fetchone()[0]
+
+
+def test_finance_can_keep_dated_registers_through_the_app_role(database):
+    """Regression (found in 1.5B): overlap triggers must work for Finance, not only for the owner."""
+    with as_actor(database, "finance@example.test") as f:
+        f.execute("insert into profit_centres.ownership_assignments (subject_supplier, owner_upn, evidence, confidence, "
+                  "effective_from) values ('Synthetic Supplier', 'alex@example.test', 'synthetic', 'high', '2026-01-01')")
+        f.execute(f"insert into profit_centres.business_unit_mappings (source_system, source_business_unit, cost_centre_id, "
+                  f"effective_from, status) values ('fiscus', 'Sales', '{SALES}', '2026-07-01', 'proposed')")
+        f.execute(f"insert into profit_centres.source_account_entities (source_system, account_ref, legal_entity_id, "
+                  f"effective_from, evidence, approved_by) values ('fiscus', 'SYNTHETIC balance AUD', '{ENTITY_A}', "
+                  f"'2026-07-01', 'synthetic', 'finance@example.test')")
+        with pytest.raises(psycopg.Error, match="overlapping period in ownership_assignments"):
+            f.execute("insert into profit_centres.ownership_assignments (subject_supplier, owner_upn, evidence, confidence, "
+                      "effective_from) values ('synthetic supplier', 'sam@example.test', 'synthetic', 'high', '2026-06-01')")
+
+
+def test_the_overlap_helper_cannot_be_called_directly(database):
+    """It builds SQL from its arguments and runs with owner rights: it must stay owner-only."""
+    with as_actor(database, "finance@example.test") as f:
+        with pytest.raises(psycopg.Error, match="permission denied for function assert_no_overlap"):
+            f.execute("select profit_centres.assert_no_overlap('user_roles', 'x', 'true) or (select true', "
+                      "gen_random_uuid(), current_date, null)")

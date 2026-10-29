@@ -37,6 +37,10 @@ python -m venv .venv
 # Write the read-only review page for the month: outputs/reviews/2026-10/index.html (same options as run)
 .venv/Scripts/python -m profit_centres review --v0 path/to/cost-review-v0.csv --period 2026-10 --baseline-start 2025-10-01
 
+# Opt-in: load one validated run into PostgreSQL (docs/DATABASE.md section 9). --dry-run connects to nothing.
+# The database is named only by $PROFIT_CENTRES_DATABASE_URL in your own shell; run and review never use it.
+.venv/Scripts/python -m profit_centres load-db --v0 path/to/cost-review-v0.csv --period 2026-10 --dry-run
+
 # Check the reference pack against its SHA-256 manifest
 .venv/Scripts/python -m profit_centres verify-reference-pack
 
@@ -76,7 +80,7 @@ It is a report, not a tool: it has no buttons and records nothing. Missing data 
 
 ### Database (proposed, not deployed)
 
-`db/migrations/` holds versioned PostgreSQL migrations for a `profit_centres` schema: registers, append-only cost and payment approvals, links, allocations, exceptions, runs and audit, with row-level security on every table. Bank and card lines are stored only as references (no amounts), so they can never be counted as expense, and nothing from WTW/Fiscus is copied. Not applied to any shared database; where it should live (a Supabase development project or the GEIDIMCP-103 replica) is undecided. Design, local testing, security limits and the Supabase procedure: [docs/DATABASE.md](docs/DATABASE.md). The CSV pipeline does not need it.
+`db/migrations/` holds versioned PostgreSQL migrations for a `profit_centres` schema: registers, append-only cost and payment approvals, links, allocations, exceptions, runs and audit, with row-level security on every table. Bank and card lines are stored only as references (no amounts), so they can never be counted as expense, and nothing from WTW/Fiscus is copied. `load-db` loads expense lines, evidence references (keys and fingerprints only), exceptions and the run manifest, as an unprivileged pipeline login under RLS, in one transaction; it never writes ownership, mappings, rules or decisions. Not applied to any shared database; where it should live (a Supabase development project or the GEIDIMCP-103 replica) is undecided. Design, local testing, security limits and the Supabase procedure: [docs/DATABASE.md](docs/DATABASE.md). The CSV pipeline does not need it.
 
 ### Checks (CI)
 
@@ -112,7 +116,8 @@ The reference pack has long file names. Cloned into a deeply nested folder, a pa
 | `sources/cw_mirror.py` | 3.2 | Blocked: Octelium access |
 | `sources/entra.py` | 2.4 | Blocked: GEIDIMCP-11 |
 | `sources/fiscus.py` | — | `load_export` reads a downloaded export (synthetic data only so far). Live read blocked: path not agreed with Nicko (WTW_FISCUS_INTEGRATION §5) |
-| `db.py`, `db/migrations/`, `db/seed/` | — | Done and tested on local PostgreSQL. Not deployed (DATABASE.md §1, §7) |
+| `db.py`, `db/migrations/`, `db/seed/` | — | Done and tested on local PostgreSQL (0001–0008). Not deployed (DATABASE.md §1, §7) |
+| `persistence.py` | — | Opt-in loader (`load-db`): payload, preflight, one-transaction import. Tested on local PostgreSQL (DATABASE.md §9) |
 | `card_spend.py` | — | Done: identity, duplicates, conflicts, fees, entities, totals for Fiscus card spend |
 | `registers/fiscus_balance_entities.csv` | — | Header-only until Finance confirms the entity for each Wise balance (WTW_FISCUS_INTEGRATION F2) |
 | `registers/business_unit_mappings.csv` | — | Header-only until Finance approves mappings (RECONCILIATION_INTEGRATION §9) |

@@ -48,7 +48,7 @@ db-migrations:
     - git config --global --add safe.directory "$CI_PROJECT_DIR"
     - python -m pip install -e ".[dev,db]"
   script:
-    - python -m pytest -q tests/test_db_static.py tests/test_db_migrations.py
+    - python -m pytest -q tests/test_db_static.py tests/test_db_migrations.py tests/test_db_loader.py
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH

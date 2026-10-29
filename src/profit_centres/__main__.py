@@ -1,21 +1,26 @@
-"""Command line: `python -m profit_centres validate|run|review|verify-reference-pack`.
+"""Command line: `python -m profit_centres validate|run|review|load-db|verify-reference-pack`.
 
-Reads local files only. Makes no calls to Xero, ConnectWise, Entra, Omega,
-Plane, Fiscus/WTW, Wise or Supabase.
+validate, run, review and verify-reference-pack read local files only and never open a
+database connection. load-db is the one explicit, opt-in command that writes to a
+PostgreSQL database, named only by the PROFIT_CENTRES_DATABASE_URL environment variable.
+Nothing here calls Xero, ConnectWise, Entra, Omega, Plane, Fiscus/WTW, Wise or Supabase.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
+import os
 import sys
 from datetime import date
 from pathlib import Path
 
-from profit_centres import approvals, card_spend, classify, decisions, ledger, mappings, owners, review, revenue
+from profit_centres import approvals, card_spend, classify, decisions, ledger, mappings, owners, persistence, review, revenue
 from profit_centres.audit import verify_checksums, write_manifest
 from profit_centres.pipeline import Pipeline, PipelineError, build, previous_period, validate_registers
 
 REFERENCE_PACK_MANIFEST = Path("docs/Profit_Centres_AI_Reference_Pack/FILE_MANIFEST_SHA256.txt")
+DATABASE_URL_ENV = "PROFIT_CENTRES_DATABASE_URL"
 
 _previous_period = previous_period  # kept for callers of the earlier name
 
@@ -116,6 +121,42 @@ def cmd_review(args) -> int:
     return 0
 
 
+def cmd_load_db(args) -> int:
+    try:
+        p = _build(args)  # the same validation as run; nothing is written if it fails
+    except PipelineError as err:
+        return _report(err)
+    payload = persistence.build_payload(p)
+    if args.dry_run:
+        print(json.dumps(payload.counts(), sort_keys=True))
+        print("Dry run: nothing was written and no database was contacted.")
+        return 0
+    dsn = os.environ.get(DATABASE_URL_ENV)
+    if not dsn:
+        print(f"{DATABASE_URL_ENV} is not set. Set it in your own shell to a database you are authorised to load "
+              "(docs/DATABASE.md section 9). Nothing was written.", file=sys.stderr)
+        return 2
+    try:
+        import psycopg
+    except ImportError:
+        print('psycopg is not installed: pip install -e ".[db]". Nothing was written.', file=sys.stderr)
+        return 2
+    try:
+        with psycopg.connect(dsn, autocommit=True, application_name="profit-centres-loader", connect_timeout=10) as conn:
+            report = persistence.load(conn, payload, _parameters(args))
+    except persistence.LoadError as err:
+        code = f" (SQLSTATE {err.sqlstate})" if err.sqlstate else ""
+        recorded = f" Failed run recorded as {err.failed_run}." if err.failed_run else ""
+        print(f"Load failed{code}: {err}. Nothing from this import was kept.{recorded}", file=sys.stderr)
+        return 1
+    except psycopg.OperationalError:
+        print(f"Could not connect to the database named by {DATABASE_URL_ENV} (details withheld). Nothing was written.",
+              file=sys.stderr)
+        return 2
+    print(f"Loaded run {report.run_id}: {json.dumps(report.statuses, sort_keys=True)}")
+    return 0
+
+
 def cmd_verify_reference_pack(args) -> int:
     if not args.manifest.is_file():
         print(f"{args.manifest}: not found", file=sys.stderr)
@@ -155,6 +196,9 @@ def main(argv: list[str] | None = None) -> int:
 
     _add_inputs(sub.add_parser("run", help="build the ledger, exception queue and approval pack"))
     _add_inputs(sub.add_parser("review", help="write the read-only monthly review page to <out>/reviews/<period>/index.html"))
+    load = sub.add_parser("load-db", help=f"opt-in: load one validated run into PostgreSQL named by ${DATABASE_URL_ENV}")
+    _add_inputs(load)
+    load.add_argument("--dry-run", action="store_true", help="validate and count what would be loaded; connect to nothing")
 
     verify = sub.add_parser("verify-reference-pack", help="check the reference pack against its SHA-256 manifest")
     verify.add_argument("--manifest", type=Path, default=REFERENCE_PACK_MANIFEST)
@@ -164,6 +208,7 @@ def main(argv: list[str] | None = None) -> int:
         "validate": cmd_validate,
         "run": cmd_run,
         "review": cmd_review,
+        "load-db": cmd_load_db,
         "verify-reference-pack": cmd_verify_reference_pack,
     }[args.command](args)
 
