@@ -40,7 +40,7 @@ def admin():
 
 
 def as_app(dbname: str, actor: str):
-    c = psycopg.connect(info(dbname), autocommit=True)
+    c = psycopg.connect(info(dbname, "authenticator"), autocommit=True)  # a signed-in user, via the gateway
     c.execute("set role profit_centres_app")
     c.execute("select set_config('request.jwt.claims', %s, false)", (json.dumps({"email": actor}),))
     return c
@@ -59,6 +59,10 @@ def empty_template():
         c.execute(f"create database {name}")
     with psycopg.connect(info(name), autocommit=True) as c:
         db.apply(c, db.migration_files())
+        # The gateway login, as Supabase/PostgREST uses it (0010: only it may assert a JWT identity)
+        c.execute("do $$ begin if not exists (select 1 from pg_roles where rolname = 'authenticator') then "
+                  "create role authenticator login noinherit; end if; end $$")
+        c.execute("grant profit_centres_app to authenticator")
         for login, group in [("pc_pipeline", "profit_centres_app"), ("pc_schema_owner", "profit_centres_reader"),
                              *[(r, "profit_centres_reader") for r in READERS]]:
             c.execute(f"do $$ begin if not exists (select 1 from pg_roles where rolname = '{login}') then "

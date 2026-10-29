@@ -120,7 +120,7 @@ The reference pack has long file names. Cloned into a deeply nested folder, a pa
 | `sources/cw_mirror.py` | 3.2 | Blocked: Octelium access |
 | `sources/entra.py` | 2.4 | Blocked: GEIDIMCP-11 |
 | `sources/fiscus.py` | — | `load_export` reads a downloaded export (synthetic data only so far). Live read blocked: path not agreed with Nicko (WTW_FISCUS_INTEGRATION §5) |
-| `db.py`, `db/migrations/`, `db/seed/` | — | Done and tested on local PostgreSQL (0001–0009). Not deployed (DATABASE.md §1, §7) |
+| `db.py`, `db/migrations/`, `db/seed/` | — | Done and tested on local PostgreSQL 16 (0001–0010; 0010 is the security hardening from the DATABASE.md §11 audit). PostgreSQL 15 untested locally; CI covers 15 and 16. Not deployed (DATABASE.md §1, §7) |
 | `persistence.py` | — | Opt-in loader (`load-db`): payload, preflight, one-transaction import. Tested on local PostgreSQL (DATABASE.md §9) |
 | `reporting.py` | 5.1 (database) | Opt-in read-only review (`review-db`) as a reader-only login under RLS. Tested on local PostgreSQL (DATABASE.md §10) |
 | `card_spend.py` | — | Done: identity, duplicates, conflicts, fees, entities, totals for Fiscus card spend |

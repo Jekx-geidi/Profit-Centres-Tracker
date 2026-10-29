@@ -29,13 +29,17 @@ checks:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH
 
-# SQL migrations against a throwaway PostgreSQL 15 (Supabase's major version) that exists
-# only for this job. Synthetic seed only; no Supabase project or Geidi database is touched.
+# Database, loader, reporting and security tests against a throwaway PostgreSQL that exists only
+# for this job: 15 (Supabase's major version) and 16. Synthetic seed only; no Supabase project
+# or Geidi database is touched. The tests create the gateway, pipeline and reader logins they need.
 db-migrations:
   stage: check
   image: python:3.11
+  parallel:
+    matrix:
+      - PG_VERSION: ["15", "16"]
   services:
-    - name: postgres:15
+    - name: postgres:$PG_VERSION
       alias: postgres
   variables:
     POSTGRES_HOST_AUTH_METHOD: trust  # disposable service container, reachable only from this job
@@ -48,7 +52,9 @@ db-migrations:
     - git config --global --add safe.directory "$CI_PROJECT_DIR"
     - python -m pip install -e ".[dev,db]"
   script:
-    - python -m pytest -q tests/test_db_static.py tests/test_db_migrations.py tests/test_db_loader.py tests/test_db_reporting.py
+    - python -m pytest -q -rs tests/test_db_static.py tests/test_db_migrations.py tests/test_db_loader.py tests/test_db_reporting.py tests/test_db_security.py
+    # Fail the job if the database tests were skipped rather than run
+    - python -m pytest -q tests/test_db_security.py::test_server_meets_the_supported_floor 2>&1 | grep -q "1 passed"
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH

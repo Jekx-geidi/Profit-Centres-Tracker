@@ -48,6 +48,10 @@ def template():
         c.execute(f"create database {name}")
     with psycopg.connect(conninfo(name), autocommit=True) as c:
         db.apply(c, db.migration_files())
+        # The gateway login, as Supabase/PostgREST uses it (0010: only it may assert a JWT identity)
+        c.execute("do $$ begin if not exists (select 1 from pg_roles where rolname = 'authenticator') then "
+                  "create role authenticator login noinherit; end if; end $$")
+        c.execute("grant profit_centres_app to authenticator")
         c.execute("set profit_centres.allow_synthetic_seed = 'on'")
         c.execute(db.SYNTHETIC_SEED.read_text(encoding="utf-8"))
     yield name
@@ -76,8 +80,8 @@ def empty_database():
 
 
 def as_actor(info: str, actor: str):
-    """A session as the app role with a Supabase-style JWT email claim."""
-    conn = psycopg.connect(info, autocommit=True)
+    """A signed-in user, the way Supabase does it: the gateway login sets the role and the JWT claim."""
+    conn = psycopg.connect(psycopg.conninfo.make_conninfo(info, user="authenticator"), autocommit=True)
     conn.execute("set role profit_centres_app")
     conn.execute("select set_config('request.jwt.claims', %s, false)", (json.dumps({"email": actor}),))
     return conn
@@ -399,7 +403,7 @@ def pipeline_run(conn) -> str:
 
 
 def as_pipeline(info: str):
-    conn = psycopg.connect(info, autocommit=True)
+    conn = psycopg.connect(psycopg.conninfo.make_conninfo(info, user="authenticator"), autocommit=True)
     conn.execute("set role profit_centres_app")
     conn.execute("select set_config('request.jwt.claims', %s, false)", (json.dumps({"email": "pc_pipeline"}),))
     return conn

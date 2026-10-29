@@ -1,6 +1,6 @@
 # Profit Centres: database foundation
 
-**Status:** 2026-10-29. Migrations 0001–0009, an opt-in loader (§9) and a read-only database review (§10), written and tested on a local, disposable PostgreSQL 16 only. **Not deployed anywhere.** No Supabase project was created and no Geidi database was touched. The role model is **proposed** until Finance confirms who may do what.
+**Status:** 2026-10-29. Migrations 0001–0010, an opt-in loader (§9), a read-only database review (§10) and a security audit with fixes (§11), written and tested on a local, disposable PostgreSQL 16 only (15 untested locally; CI is set up for both). **Not deployed anywhere.** No Supabase project was created and no Geidi database was touched. The role model is **proposed** until Finance confirms who may do what.
 
 The offline CSV pipeline (`run`, `review`) does not use the database and is unchanged. `load-db` is the one explicit command that writes to it (§9).
 
@@ -137,8 +137,11 @@ Application roles live in `profit_centres.user_roles`, as Fiscus does: sign-in p
 | Propose links / decide links | — | — | ✓ / ✓ (not own) | — | — | propose |
 | Raise / resolve exceptions | — | — | ✓ / ✓ | — | — | raise |
 | Load runs, expense lines, evidence | — | — | — | — | — | ✓ |
-| Grant or revoke roles | — | — | — | — | **others only** | — |
-| Read audit events | — | — | ✓ | — | ✓ | — |
+| Grant roles | — | — | — | — | **reviewer and cost_owner, to others only** (0010) | — |
+| Revoke roles (once, never revived) | — | — | — | — | others only | — |
+| Read audit events | — | — | ✓ | — | ✓ except evidence and account→entity rows (0010) | — |
+
+Finance, payment_approver, admin and pipeline are granted only by the database owner (0010). The full tested matrix, including the reporting login, is in §11.
 
 Someone with no role sees nothing. Anonymous (`anon`) has no privilege at all on the schema.
 
@@ -146,7 +149,7 @@ Someone with no role sees nothing. Anonymous (`anon`) has no privilege at all on
 
 - **Trusted owner.** The migration owner (Supabase `postgres`, or the replica's owner) is not subject to RLS and can disable triggers. The hash chain makes edits to cost decisions **detectable**, not impossible. Owner credentials must be held by very few people and never reach an application or browser.
 - **Service role.** Supabase's `service_role` key bypasses RLS. It must stay server-side (a pipeline job), never in a browser, a repo or `.env.example`.
-- **Identity.** `current_actor()` uses the JWT `email` claim when present, otherwise the database login. With Supabase Auth over Entra, confirm that the email claim equals the UPN used in the registers, or map it explicitly. If a client can choose its own claims (e.g. a direct connection that sets `request.jwt.claims`), RLS identity can be spoofed: the app must connect only through PostgREST or a server that sets the claims itself.
+- **Identity.** `current_actor()` uses the JWT `email` claim **only** when the session's login is listed in `trusted_claim_logins` (by default `authenticator`, Supabase's gateway login, which verifies the JWT). Every other session is its own login name (0010; before it, any direct login could claim any identity). With Supabase Auth over Entra, confirm that the email claim equals the UPN used in the registers, or map it explicitly. The gateway's password is as powerful as every user's identity combined, so it must stay with Supabase.
 - **Data API exposure.** These migrations do **not** add `profit_centres` to Supabase's exposed schemas. Exposing it is a separate, reviewed decision.
 - **Source identifiers.** `account_ref` can name a person (a personal-profile Wise balance). It is visible only to Finance and the pipeline. Cardholder names are never stored.
 - **Payment approvals** are a placeholder table so the two kinds of approval cannot be mixed. Their real shape and authority belong to Finance.
@@ -169,7 +172,7 @@ Only after Paul or Nicko approve the location (§1) and Wayne reviews this desig
    Or paste each file, in order, into the SQL editor. To use the Supabase CLI (`supabase db push`), copy the files into `supabase/migrations/` with timestamp prefixes, keeping the same order.
 4. **Check the result:**
    ```sql
-   select * from profit_centres.schema_migrations order by version;           -- 0001 … 0009
+   select * from profit_centres.schema_migrations order by version;           -- 0001 … 0010
    select relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = 'profit_centres' and c.relkind = 'r' and not c.relrowsecurity;  -- no rows
    select * from information_schema.role_table_grants
@@ -225,7 +228,7 @@ CSV inputs ──► pipeline.build (the same validation as run/review) ──�
 -- A login with no special attributes: not superuser, not BYPASSRLS, not the schema owner.
 create role pc_pipeline login password '<from your secret store>';
 grant profit_centres_app to pc_pipeline;
--- An admin (through the app) or the owner records its application role:
+-- The database owner records its application role (since 0010, admins cannot grant 'pipeline'):
 insert into profit_centres.user_roles (actor, role) values ('pc_pipeline', 'pipeline');
 ```
 
@@ -299,7 +302,7 @@ Migration **0009** adds `profit_centres_reader`: USAGE, SELECT on every table, a
 ```sql
 create role "finance.person@geidi.example" login password '<from your secret store>';
 grant profit_centres_reader to "finance.person@geidi.example";
--- an admin records what the person may see (Finance's decision):
+-- the database owner records what the person may see (Finance's decision; an admin may grant only reviewer or cost_owner):
 insert into profit_centres.user_roles (actor, role) values ('finance.person@geidi.example', 'finance');
 ```
 
@@ -347,3 +350,109 @@ Timestamps are shown in UTC whatever the server's time zone. The same database s
 ### Next
 
 Merge the CSV and database review pages into one view where the stored data allows, once Finance has used both. Add a centre-per-line decision (allocation or owner default) once GEIDIMCP-48 sets the centres.
+
+## 11. Security audit (Phase 1.5D)
+
+An audit of migrations 0001–0009, with every finding reproduced against a local database before it was fixed. Fixes are in migration **0010**; regression tests are in `tests/test_db_security.py` (44 tests) and `tests/test_db_static.py`.
+
+**Tested** means a test in this repo asserts it against PostgreSQL 16. **Proposed** means it is a design choice Finance has not confirmed.
+
+### Security architecture
+
+| Layer | Control |
+|---|---|
+| Identity | `current_actor()`: the verified JWT email, only through a trusted gateway login (`authenticator`); otherwise the database login. Application roles live in `user_roles` |
+| Database roles | `profit_centres_app` (signed-in users and the pipeline): column-level writes, no DELETE or TRUNCATE. `profit_centres_reader` (reporting): SELECT and read-only functions only. The owner runs migrations only |
+| Rows | RLS on every table, with one policy per capability (§5) |
+| History | Triggers refuse UPDATE, DELETE and TRUNCATE on decisions, audit, inputs, lines, evidence and allocations. Cost decisions are hash-chained |
+| Provenance | Who-columns and recorders are stamped by the database (0010), never taken from the client |
+| Functions | `SECURITY DEFINER` only where needed, each with a pinned `search_path`. No EXECUTE for PUBLIC. The owner-rights helper that builds SQL is callable only by the owner |
+| Views | `security_invoker` on every view (0009) |
+| Application | `load-db` and `review-db` refuse superusers, BYPASSRLS roles, the schema owner, client-set claims and migration mismatches. `review-db` also refuses any login that can write |
+
+### Threat model
+
+| Threat | Mitigation | Status |
+|---|---|---|
+| A signed-in user acts as someone else | Claims trusted only from the gateway (0010) | Tested |
+| A user reads data outside their role | RLS; `security_invoker` views; audit rows for source identifiers Finance-only | Tested |
+| A user approves, edits or deletes history | Append-only triggers, no DELETE grants, only owners decide their own lines | Tested |
+| An insider defeats four-eyes or forges provenance | Proposer and who-columns stamped; the decider must differ from the proposer | Tested |
+| An admin escalates through role grants | Admins grant reviewer and cost_owner only, never to themselves; roles are revoked once, never revived | Tested |
+| SQL injection | Parameters everywhere in Python; the only dynamic SQL is the owner-only overlap helper | Tested with hostile text |
+| A reporting login writes | No write privilege at all, a read-only transaction, and preflight refuses writable logins | Tested |
+| The owner or service role tampers | Not prevented (owner bypasses RLS and can disable triggers). Decision tampering and deletion are **detected** by the chain | Tested detection; residual risk |
+| Stolen gateway, pipeline or reader credentials | Out of scope for the schema: secrets management, network restriction, rotation | Residual risk |
+
+### Findings
+
+| ID | Severity | Finding | Reproduced | Fix |
+|---|---|---|---|---|
+| F1 | **High** | **Identity spoofing.** `current_actor()` trusted `request.jwt.claims` from any session, so any direct login (a reviewer, the pipeline) could set the claim and act as anyone | A reviewer's login read Finance-only evidence; the pipeline login recorded a cost decision as cost owner alex | 0010: claims are trusted only from `trusted_claim_logins` (default `authenticator`; owner-only table) |
+| F2 | **High** | **Four-eyes bypass and provenance forgery.** `proposed_by`, `assigned_by`, `created_by`, `operator`, `raised_by` and `granted_by` accepted client values | Finance proposed a link "as" a colleague, then verified it; ownership was written with a forged `assigned_by` | 0010: stamped by trigger on insert |
+| F3 | Medium | **Admin escalation.** (a) An admin could grant finance, payment_approver, admin or pipeline to any other account, including a puppet. (b) An admin could clear `revoked_at` and revive a revoked role | Both succeeded | 0010: admins grant only reviewer and cost_owner; revocation only, once, stamped |
+| F4 | Medium | **Source identifiers leaked through audit.** Admins cannot read evidence or account→entity rows, but their audit rows held the account labels | An admin read `account_ref` from `audit_events` | 0010: those audit rows are Finance-only |
+| F5 | Low | **PUBLIC could execute 20 functions** created after 0001 (PostgreSQL's default). Not exploitable: there is no schema USAGE for PUBLIC, and trigger functions cannot be called directly | Catalog query | 0010 revokes. The default cannot be removed per schema (a first attempt with `ALTER DEFAULT PRIVILEGES IN SCHEMA` was a no-op, caught by a test), so every future migration that creates functions must revoke too; a static test enforces it |
+| P1 | High, fixed in 0009 | `effective_cost_decisions` ran with its owner's rights: anyone, even with no role, read every decision | — | `security_invoker`; a static test requires it on every view |
+| P2 | Medium, fixed in 0008 | The overlap triggers called an owner-only helper, so Finance could not write ownership or mappings. Granting EXECUTE would have let anyone run SQL as the owner | — | The trigger functions run with owner rights; the helper stays owner-only (a regression test calls it and is refused) |
+
+Checked and found sound:
+- every `SECURITY DEFINER` function pins `search_path = profit_centres, pg_temp`;
+- no role but the owner can CREATE in the schema, alter tables, drop policies or disable triggers;
+- no login can `SET ROLE` to a stronger role;
+- GRANTs by non-owners take no effect;
+- trigger privileges are not needed by callers;
+- table access is column-limited for every UPDATE.
+
+### Role-permission matrix (tested)
+
+`test_role_permission_matrix` runs every action below as each identity, inside a rolled-back transaction, and requires exactly this result. Signed-in users go through the gateway; the pipeline and the reporting login connect directly.
+
+| Identity | Read evidence | Read audit | Read every cost decision | Read payments | Read revenue links | Add entity | Add ownership | Add own rule | Cost decision as self | Payment decision | Start a run | Grant reviewer | Edit a decision | Delete lines |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| No role | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
+| Reviewer | — | — | ✓ | — | — | — | — | — | — | — | — | — | — | — |
+| Cost owner | — | — | own only | — | — | — | — | ✓ | ✓ | — | — | — | — | — |
+| Finance | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | — | — | — | — | — |
+| Payment approver | — | — | — | ✓ | — | — | — | — | — | ✓ | — | — | — | — |
+| Admin | — | ✓ (not evidence rows) | ✓ | ✓ | ✓ | — | — | — | — | — | — | ✓ | — | — |
+| Pipeline (login) | ✓ | — | — | — | — | — | — | — | — | — | ✓ | — | — | — |
+| Reporting login (finance) | ✓ | ✓ | ✓ | ✓ | ✓ | — | — | — | — | — | — | — | — | — |
+
+This is **tested behaviour of a proposed policy**: Finance has not confirmed these boundaries.
+
+### PostgreSQL compatibility
+
+| Version | Status |
+|---|---|
+| 16.2 | **Tested locally**: every migration, the loader, reporting and the security suite |
+| 15 | **Untested locally.** The download of PostgreSQL 15 binaries was not permitted on the workstation. The SQL uses nothing newer than 15 (`security_invoker` needs 15+, and a test requires at least 15). The CI job runs everything on 15 and 16, but has not run yet |
+
+### CI requirements
+
+The `db-migrations` job runs:
+- the static, migration, loader, reporting and security tests;
+- on `postgres:15` and `postgres:16` service containers;
+- with trust authentication, inside the job only.
+
+The tests create the logins they need: `authenticator`, `pc_pipeline` and the reader logins. No credentials are stored in the repo. The job fails if the database tests are skipped instead of run. **It has not run on Foundry**: that needs a push, and a runner that supports services.
+
+### Deployment prerequisites
+
+1. Paul or Nicko decide where the schema lives (§1). Wayne reviews this section and §6.
+2. On Supabase: `authenticator` stays the only entry in `trusted_claim_logins`. On a plain PostgreSQL with no gateway, delete that row, so no session can assert an identity.
+3. The owner creates the pipeline login and the reader logins (§9, §10) and grants finance, payment_approver, admin and pipeline. Admins grant only reviewer and cost_owner.
+4. Secrets for the owner, `authenticator`, the pipeline and the readers live in the approved vault, and are rotated.
+5. The schema stays unexposed to the Data API until reviewed.
+6. CI passes on both PostgreSQL versions.
+
+### Remaining risks
+
+- The owner and the service role bypass RLS. Tampering is detected (decisions) or logged (audit), not prevented.
+- Whoever holds the gateway login can act as any user.
+- Cost owners set their own standing rules, with no Finance cap.
+- `decided_at` can be backdated or set in the future.
+- There is no per-entity restriction.
+- The overlap checks are triggers, not constraints.
+- The payment-approval table is a placeholder.
+- The `pg_temp` placement and `SECURITY DEFINER` review were done by hand; no automated linter checks them.

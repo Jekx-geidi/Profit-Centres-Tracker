@@ -47,6 +47,10 @@ def loader_template():
         c.execute(f"create database {name}")
     with psycopg.connect(info(name), autocommit=True) as c:
         db.apply(c, db.migration_files())
+        # The gateway login, as Supabase/PostgREST uses it (0010: only it may assert a JWT identity)
+        c.execute("do $$ begin if not exists (select 1 from pg_roles where rolname = 'authenticator') then "
+                  "create role authenticator login noinherit; end if; end $$")
+        c.execute("grant profit_centres_app to authenticator")
         for role in ("pc_pipeline", "pc_nobody", "pc_schema_owner"):
             c.execute(f"do $$ begin if not exists (select 1 from pg_roles where rolname = '{role}') then "
                       f"create role {role} login; end if; end $$")
@@ -220,7 +224,7 @@ def test_loader_never_writes_approval_history(dbname):
                   "effective_from) values ('Example Cloud', 'alex@example.test', 'synthetic', 'high', '2026-01-01')")
     with pipeline_conn(dbname) as c:
         persistence.load(c, payload(), PARAMS)  # fixture registers hold decisions; none are loaded
-    with psycopg.connect(info(dbname), autocommit=True) as s:
+    with psycopg.connect(info(dbname, "authenticator"), autocommit=True) as s:  # a signed-in owner, via the gateway
         s.execute("set role profit_centres_app")
         s.execute("select set_config('request.jwt.claims', %s, false)", (json.dumps({"email": "alex@example.test"}),))
         s.execute("insert into profit_centres.cost_approval_decisions (expense_line_id, period, owner_upn, decision, decided_at, channel) "

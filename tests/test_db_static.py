@@ -85,7 +85,7 @@ def test_no_delete_or_truncate_is_granted():
 
 
 def test_security_definer_functions_pin_their_search_path():
-    for match in re.finditer(r"create function (\S+)\(.*?\$\$", ALL, re.S):
+    for match in re.finditer(r"create (?:or replace )?function (\S+)\(.*?\$\$", ALL, re.S):
         header = match.group(0).lower()
         if "security definer" in header:
             assert "set search_path = profit_centres, pg_temp" in header, match.group(1)
@@ -121,3 +121,32 @@ def test_reporting_role_gets_no_write_privilege():
     reporting = SQL["0009_reporting_access.sql"].lower()
     for privileges in re.findall(r"grant\s+([^;']*?)\s+on\s[^;]*?to profit_centres_reader", reporting):
         assert set(re.findall(r"[a-z]+", privileges)) <= {"usage", "select", "execute"}, privileges
+
+
+def test_only_the_gateway_may_assert_an_identity():
+    """0010: request.jwt.claims is trusted only from logins listed in trusted_claim_logins."""
+    hardening = SQL["0010_security_hardening.sql"]
+    assert "create table profit_centres.trusted_claim_logins" in hardening
+    assert "alter table profit_centres.trusted_claim_logins enable row level security" in hardening
+    assert not re.search(r"grant[^;]*trusted_claim_logins", strip_comments(ALL).lower())
+    latest = hardening.split("create or replace function profit_centres.current_actor()")[1].split("$$;")[0]
+    assert "trusted_claim_logins" in latest and "else session_user::text" in latest
+
+
+def test_who_columns_are_stamped_by_the_database():
+    hardening = SQL["0010_security_hardening.sql"]
+    for table, column in (("settlement_links", "proposed_by"), ("revenue_evidence_links", "proposed_by"),
+                          ("ownership_assignments", "assigned_by"), ("processing_runs", "operator"),
+                          ("user_roles", "granted_by"), ("financial_exceptions", "raised_by")):
+        assert f"('{table}', '{column}')" in hardening, table
+
+
+def test_migrations_that_create_functions_revoke_public_execute():
+    """PostgreSQL grants EXECUTE to PUBLIC by default and that cannot be undone per schema (0010 F5),
+    so from 0010 on every migration that creates a function must revoke it after creating it."""
+    for name, text in SQL.items():
+        if int(name[:4]) < 10 or not re.search(r"create (or replace )?function", text):
+            continue
+        last_create = max(m.end() for m in re.finditer(r"create (or replace )?function", text))
+        revoke = text.rfind("revoke all on all functions in schema profit_centres from public")
+        assert revoke > last_create, name
