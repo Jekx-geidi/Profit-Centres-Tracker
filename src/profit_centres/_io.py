@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import re
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -43,6 +44,16 @@ def parse_date(value: str) -> date:
 
 def parse_optional_date(value: str) -> date | None:
     return date.fromisoformat(value) if value else None
+
+
+PERIOD = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
+
+
+def parse_period(value: str) -> str:
+    """A month as YYYY-MM. Rejects 2026-1, 2026-13 and full dates."""
+    if not PERIOD.match(value):
+        raise ValueError(f"period must be YYYY-MM, got {value!r}")
+    return value
 
 
 def parse_decimal(value: str) -> Decimal:

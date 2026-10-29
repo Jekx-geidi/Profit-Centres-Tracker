@@ -1,0 +1,4 @@
+period,line_id,owner_upn,decision,rule_id,decided_at,channel,note
+2026-10,el_948c24784f6542d0,alex@example.test,queried,,2026-11-02T09:00:00+08:00,plane-comment,why is this higher
+2026-10,el_948c24784f6542d0,alex@example.test,approved,,2026-11-03T10:00:00+08:00,plane-comment,explained by scope change
+2026-10,el_ccd603c7c53712c5,sam@example.test,approved,,2026-11-03T11:00:00+08:00,plane-comment,

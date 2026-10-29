@@ -1,0 +1,13 @@
+source_system,account_ref,source_id,source_version,entity,date,direction,amount,currency,transaction_type,status,counterparty,description,parent_source_id,business_unit_ref,matched_system,matched_document_id,match_method,match_confidence,evidence
+synthetic-recon,acct-A,P1,1,Geidi IT Services,2026-10-04,out,1250.00,AUD,payment,reconciled,Example Cloud,card,,BU-Cloud,xero,INV-1101,bank-rec,high,synthetic
+synthetic-recon,acct-A,FEE-P1,1,Geidi IT Services,2026-10-04,out,2.50,AUD,fee,reconciled,Wise,fee for P1,P1,BU-Cloud,,,,,synthetic
+synthetic-recon,acct-A,P2,1,Geidi IT Services,2026-10-08,out,19.99,AUD,payment,reconciled,Sample Cafe,card,,,,,,,synthetic
+synthetic-recon,acct-A,P3,1,Geidi IT Services,2026-10-06,out,440.00,AUD,payment,suggested,Sample Licences,card,,,xero,INV-1102,amount-and-date,medium,synthetic
+synthetic-recon,acct-B,P4,1,Geidi Pty Ltd,2026-10-11,out,10000.00,PHP,payment,unreconciled,Demo Contractor,transfer out,,,,,,,synthetic
+synthetic-recon,acct-A,T1,1,Geidi IT Services,2026-10-12,out,500.00,AUD,transfer,reconciled,Geidi Pty Ltd,own account,,,,,,,synthetic
+synthetic-recon,acct-A,C1,1,Geidi IT Services,2026-10-12,out,300.00,AUD,conversion,reconciled,Wise,AUD to PHP,,,,,,,synthetic
+synthetic-recon,acct-A,R1,1,Geidi IT Services,2026-10-15,in,30.00,AUD,refund,reconciled,Example Cloud,credit,,,,,,,synthetic
+synthetic-recon,acct-A,X1,1,Geidi IT Services,2026-10-16,out,5.00,AUD,payment,excluded,Test Charge,card check,,,,,,,synthetic
+synthetic-recon,acct-A,O1,1,Geidi IT Services,2026-10-17,out,7.00,AUD,other,reconciled,Mystery,,,,,,,,synthetic
+synthetic-recon,acct-A,FEE-P9,1,Geidi IT Services,2026-10-18,out,1.00,AUD,fee,reconciled,Wise,fee for P9,P9,,,,,,synthetic
+synthetic-recon,acct-A,P5,1,Geidi IT Services,2026-10-19,out,50.00,AUD,payment,reconciled,Sample Shop,card,,,,,,,synthetic

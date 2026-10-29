@@ -19,7 +19,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from profit_centres._io import parse_date, parse_decimal, parse_optional_date, read_rows
-from profit_centres.model import ApprovalRule, ExpenseLine, OwnerAssignment
+from profit_centres.model import ApprovalDecision, ApprovalRule, ExpenseLine, OwnerAssignment
 from profit_centres.owners import UPN
 
 COLUMNS = (
@@ -73,17 +73,19 @@ class Evaluation:
 
 
 def evaluate(line: ExpenseLine, owner_upn: str, rules: list[ApprovalRule]) -> Evaluation:
-    candidates = [
+    applicable = [
         r for r in sorted(rules, key=lambda r: r.rule_id)
         if r.owner_upn == owner_upn
         and (r.subject == "*" or r.subject.casefold() == line.supplier.casefold())
         and (not r.entity or r.entity == line.entity)
         and r.currency == line.currency
-        and r.valid_from <= line.date <= r.valid_to
-        and (r.revoked_at is None or line.date < r.revoked_at)
+    ]
+    candidates = [
+        r for r in applicable
+        if r.valid_from <= line.date <= r.valid_to and (r.revoked_at is None or line.date < r.revoked_at)
     ]
     if not candidates:
-        return Evaluation(line, None, "")
+        return Evaluation(line, None, _why_not(applicable, line))
     if line.amount <= 0:
         return Evaluation(line, None, "credit or zero amount: rules never auto-approve these")
     for rule in candidates:
@@ -93,12 +95,23 @@ def evaluate(line: ExpenseLine, owner_upn: str, rules: list[ApprovalRule]) -> Ev
     return Evaluation(line, None, f"above {best.rule_id} ceiling {best.currency} {best.ceiling.quantize(Decimal('0.01'))}")
 
 
+def _why_not(rules: list[ApprovalRule], line: ExpenseLine) -> str:
+    """Name a rule that would have matched but for its dates, so the owner knows."""
+    for r in rules:
+        if r.revoked_at is not None and line.date >= r.revoked_at:
+            return f"{r.rule_id} revoked {r.revoked_at}"
+    for r in rules:
+        return f"{r.rule_id} valid {r.valid_from} to {r.valid_to} only"
+    return ""
+
+
 def build_pack(
     period: str,
     lines: list[ExpenseLine],
     owned: dict[str, OwnerAssignment],
     rules: list[ApprovalRule],
     previous_period: str,
+    decisions: dict[tuple[str, str], ApprovalDecision] | None = None,
 ) -> str:
     """One section per owner: one item per owner per month, not one per line."""
     current = [l for l in lines if l.period == period]
@@ -121,8 +134,12 @@ def build_pack(
         auto = [e for e in evals if e.rule is not None]
         out += [f"## {upn}", "", f"{len(due)} to review, {len(auto)} covered by a standing rule.", ""]
         if due:
-            out += ["### To review", "", "| Supplier | Entity | Date | Amount | Note | Line |", "|---|---|---|---|---|---|"]
-            out += [f"| {e.line.supplier} | {e.line.entity} | {e.line.date} | {e.line.currency} {e.line.amount} | {e.note} | {e.line.line_id} |" for e in due]
+            out += ["### To review", "", "| Supplier | Entity | Date | Amount | Note | Decision | Line |", "|---|---|---|---|---|---|---|"]
+            out += [
+                f"| {e.line.supplier} | {e.line.entity} | {e.line.date} | {e.line.currency} {e.line.amount} | {e.note} "
+                f"| {_decision_text((decisions or {}).get((period, e.line.line_id)))} | {e.line.line_id} |"
+                for e in due
+            ]
             out.append("")
         if auto:
             out += ["### Auto-approved by rule", "", "| Supplier | Entity | Date | Amount | Rule | Line |", "|---|---|---|---|---|---|"]
@@ -142,6 +159,10 @@ def build_pack(
     if not current:
         out += [f"No expense lines dated in {period}.", ""]
     return "\n".join(out)
+
+
+def _decision_text(d: ApprovalDecision | None) -> str:
+    return f"{d.decision} {d.decided_at.date()} ({d.channel})" if d else ""
 
 
 def _changes(evals, previous, owned, upn):

@@ -8,8 +8,9 @@ from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
+from enum import StrEnum
 
 CONFIDENCE_LEVELS = ("high", "medium", "low")
 
@@ -113,8 +114,72 @@ class ApprovalDecision:
     owner_upn: str
     decision: str
     rule_id: str
-    decided_at: str
+    decided_at: datetime
     channel: str
+    note: str = ""
+    source: str = ""  # file:row it was read from
+
+
+class ReconciliationStatus(StrEnum):
+    """As stated by the external reconciliation source. Never inferred here."""
+
+    UNRECONCILED = "unreconciled"
+    SUGGESTED = "suggested"
+    RECONCILED = "reconciled"
+    EXCLUDED = "excluded"
+
+
+class TransactionType(StrEnum):
+    PAYMENT = "payment"
+    FEE = "fee"
+    REFUND = "refund"
+    TRANSFER = "transfer"  # between the group's own accounts
+    CONVERSION = "conversion"  # currency exchange leg
+    OTHER = "other"
+
+
+@dataclass(frozen=True)
+class DocumentRef:
+    """An accounting document the source says a bank line matches."""
+
+    system: str
+    document_id: str
+    match_method: str
+    confidence: str
+
+
+@dataclass(frozen=True)
+class ReconciledTransaction:
+    """A bank or card line as an external reconciliation source reports it.
+
+    Original values are kept as given. Profit Centres adds nothing but the
+    provenance fields (source_file, source_row, raw_sha256).
+    """
+
+    source_system: str
+    account_ref: str  # opaque account ID or label; never an account number
+    source_id: str
+    source_version: str
+    entity: str
+    date: date
+    direction: str  # "in" | "out"; amount is always positive
+    amount: Decimal
+    currency: str
+    transaction_type: TransactionType
+    status: ReconciliationStatus
+    counterparty_raw: str = ""
+    description: str = ""
+    parent_source_id: str = ""  # a fee's payment
+    business_unit_ref: str = ""
+    matched: tuple[DocumentRef, ...] = ()
+    evidence: str = ""
+    source_file: str = ""
+    source_row: int = 0
+    raw_sha256: str = ""
+
+    @property
+    def key(self) -> tuple[str, str, str]:
+        return (self.source_system, self.account_ref, self.source_id)
 
 
 @dataclass(frozen=True)

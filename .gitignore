@@ -3,6 +3,12 @@
 outputs/*
 !outputs/.gitkeep
 
+# Real approval decisions are management records. They need access-controlled,
+# tamper-evident storage, not this repo (docs/RECONCILIATION_INTEGRATION.md §7).
+# Synthetic decisions live under tests/fixtures/.
+/registers/approvals/*
+!/registers/approvals/.gitkeep
+
 .env
 .venv/
 __pycache__/

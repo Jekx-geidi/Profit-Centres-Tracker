@@ -1,0 +1,2 @@
+source_system,account_ref,source_id,source_version,entity,date,direction,amount,currency,transaction_type,status,counterparty,description,parent_source_id,business_unit_ref,matched_system,matched_document_id,match_method,match_confidence,evidence
+synthetic-recon,acct-A,P5,2,Geidi IT Services,2026-10-19,out,55.00,AUD,payment,reconciled,Sample Shop,card,,,,,,,synthetic correction

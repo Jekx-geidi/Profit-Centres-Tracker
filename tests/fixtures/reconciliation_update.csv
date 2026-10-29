@@ -1,0 +1,4 @@
+source_system,account_ref,source_id,source_version,entity,date,direction,amount,currency,transaction_type,status,counterparty,description,parent_source_id,business_unit_ref,matched_system,matched_document_id,match_method,match_confidence,evidence
+synthetic-recon,acct-A,P2,1,Geidi IT Services,2026-10-08,out,19.99,AUD,payment,reconciled,Sample Cafe,card,,,,,,,synthetic
+synthetic-recon,acct-B,P4,2,Geidi Pty Ltd,2026-10-11,out,10000.00,PHP,payment,reconciled,Demo Contractor,transfer out,,,xero,B-77,bank-rec,high,synthetic
+synthetic-recon,acct-A,P5,1,Geidi IT Services,2026-10-19,out,55.00,AUD,payment,reconciled,Sample Shop,card,,,,,,,synthetic
