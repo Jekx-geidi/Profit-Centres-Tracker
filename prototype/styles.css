@@ -149,6 +149,7 @@ details summary { cursor: pointer; color: var(--accent); font-size: 13px; }
 
 .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 12px; }
 .tabs [role="tab"] { background: var(--card); color: var(--ink); border-color: var(--line); font-weight: 500; }
+.tabs [role="tab"][aria-selected="false"]:hover:not(:disabled) { background: var(--blue-wash); color: var(--ink); border-color: var(--accent); }
 .tabs [role="tab"][aria-selected="true"] { background: var(--navy); color: #fff; border-color: var(--navy); }
 .tabs .count { display: inline-block; min-width: 22px; padding: 0 6px; border-radius: 999px; background: var(--neutral-bg); color: var(--neutral); font-size: 12px; }
 
