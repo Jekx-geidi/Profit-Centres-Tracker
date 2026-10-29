@@ -20,7 +20,9 @@ from pathlib import Path
 from typing import Iterable
 
 from profit_centres._io import write_rows
-from profit_centres.model import ExceptionItem, ExpenseLine, ReconciledTransaction, ReconciliationStatus, TransactionType
+from profit_centres.model import (
+    ExceptionCategory, ExceptionItem, ExpenseLine, ReconciledTransaction, ReconciliationStatus, TransactionType,
+)
 
 
 class CashClass(StrEnum):
@@ -138,16 +140,18 @@ def exceptions(classified: list[Classified], raised_at: str) -> list[ExceptionIt
         CashClass.UNCERTAIN_MATCH: "the reconciliation source's confirmation of the suggested match",
         CashClass.EXCEPTION: "a correction or explanation from the reconciliation source's owner",
     }
-    groups: dict[tuple[str, str, str, CashClass], list[str]] = defaultdict(list)
+    groups: dict[tuple[str, str, str, CashClass, ExceptionCategory], list[str]] = defaultdict(list)
     conflicts: dict[tuple[str, str, str], list[ReconciledTransaction]] = defaultdict(list)
     for c in classified:
         if c.version_state == "conflict":
             conflicts[c.tx.key].append(c.tx)
         elif c.cash_class in NEEDS_A_PERSON:
-            groups[(c.tx.counterparty_raw or "(no counterparty)", c.tx.entity, c.reason, c.cash_class)].append(":".join(c.tx.key))
+            unmatched = c.cash_class != CashClass.EXCEPTION or c.tx.status == ReconciliationStatus.UNRECONCILED
+            category = ExceptionCategory.BANK_MATCHING if unmatched else ExceptionCategory.SOURCE_DATA
+            groups[(c.tx.counterparty_raw or "(no counterparty)", c.tx.entity, c.reason, c.cash_class, category)].append(":".join(c.tx.key))
     items = [
-        ExceptionItem(f"{counterparty} @ {entity} (bank)", reason, info[cls], raised_at, "", tuple(sorted(set(keys))))
-        for (counterparty, entity, reason, cls), keys in sorted(groups.items())
+        ExceptionItem(f"{counterparty} @ {entity} (bank)", reason, info[cls], raised_at, "", tuple(sorted(set(keys))), category)
+        for (counterparty, entity, reason, cls, category), keys in sorted(groups.items())
     ]
     # One item per conflicting key, naming every copy, so Finance can trace each to its file and row.
     for key, copies in sorted(conflicts.items()):
@@ -157,7 +161,7 @@ def exceptions(classified: list[Classified], raised_at: str) -> list[ExceptionIt
             f"{first.counterparty_raw or '(no counterparty)'} @ {first.entity} (bank)",
             f"{CONFLICT_REASON} (version {first.source_version}, {len(copies)} copies)",
             f"the source owner issues a corrected record with a newer source_version. Copies: {where}",
-            raised_at, "", (":".join(key),),
+            raised_at, "", (":".join(key),), ExceptionCategory.CONFLICTING_RECORDS,
         ))
     return items
 
@@ -166,10 +170,18 @@ CLASSIFICATION_COLUMNS = (
     "source_system", "account_ref", "source_id", "source_version", "version_state", "class", "reason", "entity",
     "date", "direction", "amount", "currency", "transaction_type", "status", "counterparty", "business_unit_ref",
     "matched_documents", "ledger_line_ids", "evidence", "source_file", "source_row", "raw_sha256",
+    "mapping_status", "centre_ref",
 )
 
 
-def write_classification(classified: list[Classified], path: Path) -> None:
+def write_classification(classified: list[Classified], path: Path, resolutions: dict | None = None) -> None:
+    """resolutions: raw_sha256 → mappings.Resolution. Lines that are not mapped leave both columns blank."""
+    resolutions = resolutions or {}
+
+    def mapping(c):
+        r = resolutions.get(c.tx.raw_sha256)
+        return (r.status.value, r.centre_ref) if r else ("", "")
+
     write_rows(path, CLASSIFICATION_COLUMNS, (
         (
             c.tx.source_system, c.tx.account_ref, c.tx.source_id, c.tx.source_version, c.version_state,
@@ -177,6 +189,7 @@ def write_classification(classified: list[Classified], path: Path) -> None:
             c.tx.amount, c.tx.currency, c.tx.transaction_type.value, c.tx.status.value, c.tx.counterparty_raw,
             c.tx.business_unit_ref, " ".join(f"{d.system}:{d.document_id}" for d in c.tx.matched),
             " ".join(c.ledger_line_ids), c.tx.evidence, c.tx.source_file, c.tx.source_row, c.tx.raw_sha256,
+            *mapping(c),
         )
         for c in classified
     ))

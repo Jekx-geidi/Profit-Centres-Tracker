@@ -14,7 +14,9 @@ from __future__ import annotations
 from pathlib import Path
 
 from profit_centres._io import read_rows, write_rows
-from profit_centres.model import CONFIDENCE_LEVELS, REVENUE_LINK_METHODS, ExceptionItem, ExpenseLine, RevenueLink
+from profit_centres.model import (
+    CONFIDENCE_LEVELS, REVENUE_LINK_METHODS, ExceptionCategory, ExceptionItem, ExpenseLine, RevenueLink,
+)
 
 COLUMNS = ("cost_line_id", "revenue_source", "revenue_source_id", "customer_key", "method", "confidence", "evidence")
 
@@ -51,6 +53,7 @@ def unlinked(lines: list[ExpenseLine], links: list[RevenueLink], in_scope_suppli
         exceptions.append(ExceptionItem(
             f"{line.supplier} @ {line.entity}", reason,
             "the customer invoice or agreement-addition ID this cost is resold under", raised_at, "", (line.line_id,),
+            ExceptionCategory.REVENUE_LINK,
         ))
     return exceptions
 

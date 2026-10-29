@@ -1,4 +1,4 @@
-"""Command line: `python -m profit_centres validate|run`.
+"""Command line: `python -m profit_centres validate|run|review|verify-reference-pack`.
 
 Reads local files only. Makes no calls to Xero, ConnectWise, Entra, Omega,
 Plane, Fiscus or any reconciliation system.
@@ -11,34 +11,48 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from profit_centres import approvals, classify, decisions, ledger, owners, revenue
-from profit_centres._io import parse_period
-from profit_centres.audit import write_manifest
-from profit_centres.sources import cost_review_v0
-from profit_centres.sources.reconciliation import CsvReconciliationSource
+from profit_centres import approvals, classify, decisions, ledger, mappings, owners, review, revenue
+from profit_centres.audit import verify_checksums, write_manifest
+from profit_centres.pipeline import Pipeline, PipelineError, build, previous_period, validate_registers
+
+REFERENCE_PACK_MANIFEST = Path("docs/Profit_Centres_AI_Reference_Pack/FILE_MANIFEST_SHA256.txt")
+
+_previous_period = previous_period  # kept for callers of the earlier name
 
 
-def _registers(registers: Path, known_line_ids: set[str] | None = None):
-    owner_list, errors = owners.load_owners(registers / "owners.csv")
-    rules, rule_errors = approvals.load_rules(registers / "approval_rules.csv")
-    links, link_errors = revenue.load_links(registers / "revenue_links.csv", known_line_ids)
-    decision_list, decision_errors = decisions.load_decisions(registers / "approvals", {r.rule_id for r in rules})
-    return owner_list, rules, links, decision_list, errors + rule_errors + link_errors + decision_errors
-
-
-def _previous_period(period: str) -> str:
-    year, month = map(int, period.split("-"))
-    return f"{year - 1}-12" if month == 1 else f"{year}-{month - 1:02d}"
-
-
-def _report(errors: list[str], what: str) -> None:
-    for e in errors:
+def _report(err: PipelineError) -> int:
+    for e in err.errors:
         print(e, file=sys.stderr)
-    print(f"Stopped: {len(errors)} {what} error(s). Nothing was written.", file=sys.stderr)
+    print(f"Stopped: {len(err.errors)} {err.what} error(s). Nothing was written.", file=sys.stderr)
+    return err.code
+
+
+def _build(args) -> Pipeline:
+    try:
+        return build(
+            v0=args.v0, registers=args.registers, period=args.period, reconciliation=args.reconciliation,
+            baseline_start=args.baseline_start, revenue_scope=set(args.revenue_scope),
+            source_categories_path=args.source_categories,
+        )
+    except FileNotFoundError as exc:
+        raise PipelineError("input file", [f"not found: {exc.filename}"], code=2) from exc
+
+
+def _parameters(args) -> dict[str, str]:
+    return {
+        "period": args.period,
+        "baseline_start": args.baseline_start.isoformat() if args.baseline_start else "",
+        "revenue_scope": ", ".join(sorted(args.revenue_scope)),
+    }
 
 
 def cmd_validate(args) -> int:
-    *_, errors = _registers(args.registers)
+    known = None
+    errors: list[str] = []
+    if args.source_categories:
+        known, errors = mappings.load_source_categories(args.source_categories)
+    *_, register_errors = validate_registers(args.registers, source_categories=known)
+    errors += register_errors
     if args.previous_registers:
         errors += decisions.check_append_only(args.previous_registers / "approvals", args.registers / "approvals")
     for e in errors:
@@ -49,36 +63,9 @@ def cmd_validate(args) -> int:
 
 def cmd_run(args) -> int:
     try:
-        parse_period(args.period)
-    except ValueError as exc:
-        print(f"--period: {exc}", file=sys.stderr)
-        return 2
-
-    loaded = cost_review_v0.load(args.v0)
-    line_ids = {l.line_id for l in loaded.lines}
-    owner_list, rules, links, decision_list, errors = _registers(args.registers, line_ids)
-    if errors:
-        _report(errors, "register")
-        return 1
-
-    bank = []
-    for path in args.reconciliation:
-        fetched = CsvReconciliationSource(path).fetch()
-        errors += fetched.errors
-        bank += fetched.transactions
-    if errors:
-        _report(errors, "reconciliation import")
-        return 1
-
-    owned, owner_exceptions = owners.apply_owners(loaded.lines, owner_list, args.period)
-    decision_errors, decision_exceptions = decisions.check_against_ledger(decision_list, loaded.lines, owned, rules)
-    if decision_errors:
-        _report(decision_errors, "approval decision")
-        return 1
-    revenue_exceptions = revenue.unlinked(loaded.lines, links, set(args.revenue_scope), args.period)
-    merged = classify.merge(bank)
-    classified = classify.classify(merged, loaded.lines)
-    bank_exceptions = classify.exceptions(classified, args.period)
+        p = _build(args)
+    except PipelineError as err:
+        return _report(err)
 
     out: Path = args.out
     out.mkdir(parents=True, exist_ok=True)
@@ -88,45 +75,66 @@ def cmd_run(args) -> int:
         "coverage": out / "coverage.md",
         "exception_queue": out / "exception_queue.csv",
         "revenue_links": out / "revenue_link_status.csv",
-        "approval_pack": out / f"approval_pack_{args.period}.md",
+        "approval_pack": out / f"approval_pack_{p.period}.md",
     }
-    ledger.write_ledger(loaded.lines, written["expense_ledger"])
-    ledger.write_supplier_accounts(loaded.lines, written["supplier_accounts"])
-    written["coverage"].write_text(ledger.coverage_markdown(loaded.lines, args.v0.name, args.baseline_start), encoding="utf-8")
-    all_exceptions = loaded.exceptions + owner_exceptions + decision_exceptions + revenue_exceptions + bank_exceptions
-    owners.write_exception_queue(all_exceptions, written["exception_queue"])
-    revenue.write_link_status(links, written["revenue_links"])
+    ledger.write_ledger(p.lines, written["expense_ledger"])
+    ledger.write_supplier_accounts(p.lines, written["supplier_accounts"])
+    written["coverage"].write_text(ledger.coverage_markdown(p.lines, args.v0.name, p.baseline_start), encoding="utf-8")
+    owners.write_exception_queue(p.exceptions, written["exception_queue"])
+    revenue.write_link_status(p.links, written["revenue_links"])
     written["approval_pack"].write_text(
-        approvals.build_pack(args.period, loaded.lines, owned, rules, _previous_period(args.period), decisions.effective(decision_list)),
+        approvals.build_pack(p.period, p.lines, p.owned, p.rules, p.previous_period, p.effective_decisions),
         encoding="utf-8",
     )
-    if args.reconciliation:
+    if p.bank_imported:
         written["reconciliation_classification"] = out / "reconciliation_classification.csv"
         written["reconciliation_summary"] = out / "reconciliation_summary.md"
-        classify.write_classification(classified, written["reconciliation_classification"])
-        written["reconciliation_summary"].write_text(classify.summary_markdown(classified, merged), encoding="utf-8")
+        classify.write_classification(p.classified, written["reconciliation_classification"], p.resolutions)
+        written["reconciliation_summary"].write_text(classify.summary_markdown(p.classified, p.merged), encoding="utf-8")
 
-    inputs = {
-        "cost_review_v0": args.v0,
-        "owners": args.registers / "owners.csv",
-        "approval_rules": args.registers / "approval_rules.csv",
-        "revenue_links": args.registers / "revenue_links.csv",
-    }
-    inputs.update({f"approval_decisions_{p.stem}": p for p in sorted((args.registers / "approvals").glob("*.csv"))})
-    inputs.update({f"reconciliation_{i + 1}": p for i, p in enumerate(args.reconciliation)})
-    write_manifest(
-        out / "run_manifest.json",
-        inputs=inputs,
-        outputs=list(written.values()),
-        parameters={
-            "period": args.period,
-            "baseline_start": args.baseline_start.isoformat() if args.baseline_start else "",
-            "revenue_scope": ", ".join(sorted(args.revenue_scope)),
-        },
-    )
-    print(f"{len(loaded.lines)} lines, {len(owned)} owned, {len(classified)} bank rows, "
-          f"{len(all_exceptions)} exception(s). Outputs in {out}")
+    write_manifest(out / "run_manifest.json", inputs=p.inputs, outputs=list(written.values()), parameters=_parameters(args))
+    print(f"{len(p.lines)} lines, {len(p.owned)} owned, {len(p.classified)} bank rows, "
+          f"{len(p.exceptions)} exception(s). Outputs in {out}")
     return 0
+
+
+def cmd_review(args) -> int:
+    try:
+        p = _build(args)
+    except PipelineError as err:
+        return _report(err)
+
+    folder: Path = args.out / "reviews" / p.period
+    folder.mkdir(parents=True, exist_ok=True)
+    page = folder / "index.html"
+    page.write_text(review.render(p), encoding="utf-8", newline="\n")
+    write_manifest(folder / "review_manifest.json", inputs=p.inputs, outputs=[page], parameters=_parameters(args))
+    print(f"Review page for {p.period}: {page}")
+    return 0
+
+
+def cmd_verify_reference_pack(args) -> int:
+    if not args.manifest.is_file():
+        print(f"{args.manifest}: not found", file=sys.stderr)
+        return 2
+    problems = verify_checksums(args.manifest)
+    for problem in problems:
+        print(problem, file=sys.stderr)
+    print("reference pack OK" if not problems else f"{len(problems)} problem(s)")
+    return 1 if problems else 0
+
+
+def _add_inputs(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--v0", type=Path, required=True, help="GEIDIMCP-46 cost-review export (CSV)")
+    parser.add_argument("--period", required=True, help="approval month, YYYY-MM")
+    parser.add_argument("--out", type=Path, default=Path("outputs"))
+    parser.add_argument("--baseline-start", type=date.fromisoformat, help="flag entities with no lines back to this date")
+    parser.add_argument("--revenue-scope", action="append", default=[], metavar="SUPPLIER",
+                        help="supplier whose lines need a hard revenue link (repeatable). Pilot not yet approved (plan 3.1)")
+    parser.add_argument("--reconciliation", action="append", default=[], type=Path, metavar="CSV",
+                        help="local reconciliation export in the interchange format (repeatable; overlapping files are safe)")
+    parser.add_argument("--source-categories", type=Path, metavar="CSV",
+                        help="snapshot of each source's own Business Unit list, for checking mappings and bank lines")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -137,19 +145,22 @@ def main(argv: list[str] | None = None) -> int:
     validate = sub.add_parser("validate", help="check the registers; exit 1 on any error")
     validate.add_argument("--previous-registers", type=Path, metavar="DIR",
                           help="an earlier copy of registers/; fails if any approval decision was changed or removed")
+    validate.add_argument("--source-categories", type=Path, metavar="CSV",
+                          help="snapshot of each source's own Business Unit list; mappings must use names on it")
 
-    run = sub.add_parser("run", help="build the ledger, exception queue and approval pack")
-    run.add_argument("--v0", type=Path, required=True, help="GEIDIMCP-46 cost-review export (CSV)")
-    run.add_argument("--period", required=True, help="approval month, YYYY-MM")
-    run.add_argument("--out", type=Path, default=Path("outputs"))
-    run.add_argument("--baseline-start", type=date.fromisoformat, help="flag entities with no lines back to this date")
-    run.add_argument("--revenue-scope", action="append", default=[], metavar="SUPPLIER",
-                     help="supplier whose lines need a hard revenue link (repeatable). Pilot not yet approved (plan 3.1)")
-    run.add_argument("--reconciliation", action="append", default=[], type=Path, metavar="CSV",
-                     help="local reconciliation export in the interchange format (repeatable; overlapping files are safe)")
+    _add_inputs(sub.add_parser("run", help="build the ledger, exception queue and approval pack"))
+    _add_inputs(sub.add_parser("review", help="write the read-only monthly review page to <out>/reviews/<period>/index.html"))
+
+    verify = sub.add_parser("verify-reference-pack", help="check the reference pack against its SHA-256 manifest")
+    verify.add_argument("--manifest", type=Path, default=REFERENCE_PACK_MANIFEST)
 
     args = parser.parse_args(argv)
-    return cmd_validate(args) if args.command == "validate" else cmd_run(args)
+    return {
+        "validate": cmd_validate,
+        "run": cmd_run,
+        "review": cmd_review,
+        "verify-reference-pack": cmd_verify_reference_pack,
+    }[args.command](args)
 
 
 if __name__ == "__main__":

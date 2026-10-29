@@ -1,6 +1,6 @@
 # Profit Centres: reconciliation integration
 
-**Status:** 2026-10-29 (rev. 2: conflict totals, decision storage), draft for Reil Jake, Nicko, Paul and Finance. The offline side is built and tested on synthetic data. No live connection exists and none is assumed.
+**Status:** 2026-10-29 (rev. 3: Business Unit mapping §9, review page §10), draft for Reil Jake, Nicko, Paul and Finance. The offline side is built and tested on synthetic data. No live connection exists and none is assumed.
 Tags: **[V]** verified (source named), **[A]** assumption, **[R]** recommendation.
 
 This document supersedes the parts of the reference pack ([docs/Profit_Centres_AI_Reference_Pack/](Profit_Centres_AI_Reference_Pack/00_READ_FIRST.md)) that assume WTW is ReconcillyBot and that approvals would use Teams cards. The pack itself is kept unchanged.
@@ -148,3 +148,36 @@ The decision register (`registers/approvals/<YYYY-MM>.csv`, [decisions.py](../sr
 - Suzyn's under-$10 exception and Paul's rule-based auto-approval are not implemented (00_READ_FIRST: updates requiring review).
 - No Business Unit → `centre_ref` mapping (waits on question 7 and GEIDIMCP-48).
 - No automated approval decisions. An `auto-approved-by-rule` row is entered by a person and checked against the rule; if the rule doesn't cover the line it is raised as an exception and kept.
+
+## 9. Business Units and centres
+
+[V] Fiscus is authoritative for its Business Units and for which Business Unit each Wise payment is in. Nicko named the current list as Administration, Finance, IT, Marketing, Operations, Sales and Unknown (not verified against the live Fiscus table here). [V] GEIDIMCP-48 says no list of cost centres may exist outside Xero, Omega and the model, and has not decided the centre set.
+
+So Profit Centres keeps **no Business Unit list and no centre list**. It keeps only a mapping register, [registers/business_unit_mappings.csv](../registers/business_unit_mappings.csv) ([mappings.py](../src/profit_centres/mappings.py)):
+
+- A row says "in source system S, Business Unit B maps to centre C from date X (to date Y)". Status is `proposed`, `approved` or `rejected`. **Only `approved` rows are applied**, and an approved row needs evidence (the approval reference) and who approved it.
+- The production register is **header-only** until Finance approves real mappings. No centre identifiers are invented. Tests use synthetic `CC-TEST-*` references.
+- Validation rejects: missing fields, bad or reversed dates, exact duplicates, overlapping approved (or overlapping proposed) mappings for one Business Unit, missing centres, approved rows without evidence or approver, any mapping of "Unknown", and, when a snapshot of the source's own list is supplied (`--source-categories`), names not on it. The snapshot is evidence for checking, not a list Profit Centres maintains.
+
+**Four states are kept apart:**
+
+| State | Meaning | Where it shows |
+|---|---|---|
+| Uncategorised at the source | The source has no Business Unit for the line yet | Exception (Business Unit mapping) |
+| "Unknown" at the source | The source's Owner parked it on purpose. **Never mapped**, even if a mapping row slipped in | Exception (Business Unit mapping) |
+| Unmapped | A real Business Unit with no approved mapping in force (none, proposed only, rejected only, or not on the snapshot) | Exception (Business Unit mapping) |
+| Unallocated | An accounting expense line with no centre (its owner register row has no `centre_ref`) | "Unallocated" on the review page |
+
+An unassigned accountable owner is separate again: an ownership exception.
+
+**Where mapping is applied.** Only to bank lines that are or may be spend (payment, potential expense, uncertain match, exception), current version only, on the line's date. The result is in `reconciliation_classification.csv` (`mapping_status`, `centre_ref`). It is not applied to accounting lines: the v0 export carries no Business Unit, and joining a bank line's Business Unit onto the Xero line it pays would be a new rule nobody has approved. Those lines get a centre only from the owner register.
+
+**Decisions needed (Finance, Nicko, Paul):**
+
+12. Approve, change or reject each mapping, once GEIDIMCP-48 gives the centre set.
+13. Should a payment's Business Unit (from Fiscus) set the centre of the Xero expense it pays? Not done until agreed.
+14. Who keeps the mapping register, and how often the source-list snapshot is refreshed.
+
+## 10. Monthly review page
+
+`python -m profit_centres review` renders the same in-memory run as `run` into `outputs/reviews/<YYYY-MM>/index.html`. It is static and read-only: no scripts, forms or buttons; nothing loaded from elsewhere; every value HTML-escaped; no timestamps, so the same inputs give the same bytes. Accounting expense and bank lines are shown apart and never added together; currencies are never summed together; conflicts are counted, not totalled; missing data reads "Not available". It lives under the gitignored `outputs/`, so real figures never reach Git.

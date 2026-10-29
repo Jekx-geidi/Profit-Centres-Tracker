@@ -22,7 +22,9 @@ from pathlib import Path
 
 from profit_centres._io import parse_period, read_rows
 from profit_centres.approvals import evaluate
-from profit_centres.model import DECISIONS, ApprovalDecision, ApprovalRule, ExceptionItem, ExpenseLine, OwnerAssignment
+from profit_centres.model import (
+    DECISIONS, ApprovalDecision, ApprovalRule, ExceptionCategory, ExceptionItem, ExpenseLine, OwnerAssignment,
+)
 from profit_centres.owners import UPN
 
 COLUMNS = ("period", "line_id", "owner_upn", "decision", "rule_id", "decided_at", "channel", "note")
@@ -161,8 +163,13 @@ def check_against_ledger(
                                 "(revoked, expired, other owner, other supplier or above its ceiling)",
                                 "a decision from the accountable owner; the cited rule cannot approve this line"),
     }
+    category = {
+        "missing": ExceptionCategory.EVIDENCE,
+        "not-owner": ExceptionCategory.DECISIONS,
+        "rule-does-not-cover": ExceptionCategory.RULES,
+    }
     exceptions = [
-        ExceptionItem(f"approval decisions {period}", *text[kind], period, "", tuple(sorted({d.line_id for d in ds})))
+        ExceptionItem(f"approval decisions {period}", *text[kind], period, "", tuple(sorted({d.line_id for d in ds})), category[kind])
         for (kind, period), ds in sorted(issues.items())
     ]
     return errors, exceptions

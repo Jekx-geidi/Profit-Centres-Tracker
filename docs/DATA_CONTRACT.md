@@ -1,6 +1,6 @@
 # Profit Centres: data contract
 
-**Status:** v0.2, matches `src/profit_centres/model.py`. Offered as input to GEIDIMCP-103 (plan 1.6). When the registers move into the replica's `profit_centres` schema, keep these columns.
+**Status:** v0.3, matches `src/profit_centres/model.py`. Offered as input to GEIDIMCP-103 (plan 1.6). When the registers move into the replica's `profit_centres` schema, keep these columns.
 
 ## Stable line ID
 
@@ -94,14 +94,33 @@ Rejected: exact duplicate rows; two different decisions for one line at the same
 
 Real decision files are gitignored; only `registers/approvals/.gitkeep` is tracked. Storage requirement: [RECONCILIATION_INTEGRATION.md](RECONCILIATION_INTEGRATION.md) §7.
 
+### business_unit_mappings.csv
+
+Header-only in production until Finance approves real mappings. Rules and the four states it keeps apart: [RECONCILIATION_INTEGRATION.md](RECONCILIATION_INTEGRATION.md) §9.
+
+| Column | Required | Notes |
+|---|---|---|
+| source_system | yes | As the source names itself (matches `source_system` on bank lines) |
+| source_business_unit | yes | The source's own name, compared case-insensitively. "Unknown" is never mapped |
+| centre_ref | for `proposed` and `approved` | Pointer to the Omega term / Xero tracking option (GEIDIMCP-48). Never invented |
+| effective_from | yes | ISO date |
+| effective_to | no | ISO date. Blank = open-ended. Two approved (or two proposed) rows for one Business Unit may not overlap |
+| status | yes | `proposed`, `approved`, `rejected`. Only `approved` is applied |
+| evidence | for `approved` | Approval reference |
+| approved_by | for `approved` | |
+
+### Source category snapshot (input, not a register)
+
+`--source-categories CSV` with columns `source_system, business_unit`: a copy of a source's own list (e.g. Fiscus `list-business-units`), used only to check names. Not kept in the repo; the source stays authoritative.
+
 ## ReconciledTransaction (reconciliation imports)
 
 Interchange format, classes and dedup rules: [RECONCILIATION_INTEGRATION.md](RECONCILIATION_INTEGRATION.md) §3–4. Key: `(source_system, account_ref, source_id)`, versioned by `source_version`. Amounts are positive `Decimal`; `direction` gives the sign. Bank lines never become `ExpenseLine`s.
 
-`outputs/reconciliation_classification.csv`: one row per imported version (current, superseded or conflict) with its class, reason, matched documents, linked ledger `line_id`s and provenance (`source_file`, `source_row`, `raw_sha256`).
+`outputs/reconciliation_classification.csv`: one row per imported version (current, superseded or conflict) with its class, reason, matched documents, linked ledger `line_id`s, provenance (`source_file`, `source_row`, `raw_sha256`), and `mapping_status` / `centre_ref` (blank for lines that are not mapped: transfers, credits, exclusions, superseded and conflicting versions).
 
 `outputs/reconciliation_summary.md`: totals by class over **current** records only. Conflicting and superseded records are counted, never summed.
 
 ## Exception queue (`outputs/exception_queue.csv`)
 
-`subject, reason, information_needed, raised_at, owner, line_count, line_ids`. One row per supplier/entity/reason, not per line. For bank lines, `line_ids` holds `source_system:account_ref:source_id` keys and the subject ends in "(bank)".
+`category, subject, reason, information_needed, raised_at, owner, line_count, line_ids`. One row per supplier/entity/reason, not per line. `category` is one of `ownership`, `business_unit_mapping`, `bank_matching`, `conflicting_records`, `rules`, `evidence`, `decisions`, `revenue_link`, `source_data`. For bank lines, `line_ids` holds `source_system:account_ref:source_id` keys and the subject ends in "(bank)".

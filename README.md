@@ -12,6 +12,8 @@ Background, scope and open decisions: [docs/Profit_Centres_AI_Reference_Pack/](d
 - **No heuristic is a hard link.** Only `direct_id` / `procurement_link` with a source ID and evidence count.
 - **No bank line is an expense.** Reconciliation imports are classified (payment, potential expense, transfer, credit, uncertain match, exception) and every row is kept in the audit file. Matching is the reconciliation source's job, never guessed here.
 - **Decisions are append-only.** History is never edited; a changed mind is a new row.
+- **Business Units belong to the source.** Fiscus keeps its list and its categorisation. `registers/business_unit_mappings.csv` only maps a source name to a centre, applies `approved` rows only, and never maps "Unknown". It stays header-only until Finance approves real mappings.
+- **One currency at a time.** No total adds currencies together: no conversion basis is approved.
 - **No staff pay, card detail or credentials** in the repo or outputs. `outputs/` is gitignored until Suzyn rules on data handling.
 
 ## Run
@@ -20,31 +22,56 @@ Background, scope and open decisions: [docs/Profit_Centres_AI_Reference_Pack/](d
 python -m venv .venv
 .venv/Scripts/python -m pip install -e ".[dev]"   # Windows; use .venv/bin/python elsewhere
 
-# Check the registers (use as a PR check; --previous-registers also proves decisions were only appended)
+# Check the registers (use as a PR check; --previous-registers also proves decisions were only appended,
+# --source-categories checks mapped Business Unit names against a snapshot of the source's own list)
 .venv/Scripts/python -m profit_centres validate --previous-registers path/to/registers-before
 
-# Build outputs for one approval month (--reconciliation is optional and repeatable)
+# Build outputs for one approval month (--reconciliation and --source-categories are optional)
 .venv/Scripts/python -m profit_centres run --v0 path/to/cost-review-v0.csv --period 2026-10 --baseline-start 2025-10-01 \
     --reconciliation path/to/reconciliation-export.csv
+
+# Write the read-only review page for the month: outputs/reviews/2026-10/index.html (same options as run)
+.venv/Scripts/python -m profit_centres review --v0 path/to/cost-review-v0.csv --period 2026-10 --baseline-start 2025-10-01
+
+# Check the reference pack against its SHA-256 manifest
+.venv/Scripts/python -m profit_centres verify-reference-pack
 
 .venv/Scripts/python -m pytest
 ```
 
-`run` stops without writing anything if a register has errors. It writes to `outputs/`:
+To try it on the synthetic fixtures, put `--registers tests/fixtures/registers` before the command and use `tests/fixtures/cost_review_v0_sample.csv`, `tests/fixtures/reconciliation_*.csv` and `tests/fixtures/source_categories.csv`.
+
+`run` and `review` stop without writing anything if a register or input has errors (exit 1), or the period or an input file is invalid (exit 2). `run` writes to `outputs/`:
 
 | File | Content |
 |---|---|
 | `expense_ledger.csv` | Canonical lines with stable `line_id`, original coding preserved |
 | `supplier_accounts.csv` | One row per supplier per entity |
 | `coverage.md` | Per-entity date range and totals, with gaps against `--baseline-start` |
-| `exception_queue.csv` | Unowned, conflicting, low-confidence, orphan withholding tax, unlinked revenue, decisions needing a person, bank lines needing a person |
+| `exception_queue.csv` | Every exception, with a `category`: ownership, Business Unit mapping, bank matching, conflicting records, rules, evidence, decisions, revenue links, source data |
 | `revenue_link_status.csv` | Each register link classed hard or candidate |
 | `approval_pack_<YYYY-MM>.md` | One section per owner: to review (with the effective decision), covered by a standing rule, changes vs last month |
-| `reconciliation_classification.csv` | With `--reconciliation`: every imported row and version, its class and reason |
+| `reconciliation_classification.csv` | With `--reconciliation`: every imported row and version, its class and reason, and its Business Unit mapping status and centre |
 | `reconciliation_summary.md` | With `--reconciliation`: totals per class for current records; conflicts and superseded versions counted, never summed |
 | `run_manifest.json` | Inputs and outputs with SHA-256, operator, parameters |
 
 Re-running on the same inputs gives byte-identical files (except the manifest's `run_at`).
+
+### Monthly review page
+
+`review` writes `outputs/reviews/<YYYY-MM>/index.html` and a `review_manifest.json` with the input hashes. It is one static file with no scripts, no forms and nothing loaded from elsewhere, so it can be opened offline or attached for Finance and owners. It shows:
+
+- an overview: entities, accounting expense per currency, bank lines (kept apart and never added to expense), ownership, approval status and coverage warnings;
+- each owner's lines with centre, approval state, rule notes, source evidence and exceptions;
+- recorded decisions with their history, and the standing rules that overlap the month;
+- bank lines with their class and Business Unit mapping;
+- every exception, grouped, with empty groups stated as such.
+
+It is a report, not a tool: it has no buttons and records nothing. Missing data reads "Not available", never zero. It comes from the same in-memory run as `run`, so it never disagrees with the CSV outputs. Known limits: no currency conversion; Business Unit only for bank lines (the v0 export has none); centre for accounting lines only from the owner register.
+
+### Reference pack integrity
+
+`.gitattributes` makes Git check out the reference pack with the exact line endings its manifest hashed (CRLF for the brief, LF for the rest, as in the original pack) on Windows, macOS and Linux, whatever `core.autocrlf` is. Before it, a fresh Windows clone failed 6 of 7 checksums and a Linux clone failed 1. Nothing in the pack or its manifest was changed. `verify-reference-pack` and `tests/test_reference_pack.py` check it.
 
 ## Layout and readiness
 
@@ -58,12 +85,16 @@ Re-running on the same inputs gives byte-identical files (except the manifest's 
 | `decisions.py` | 4.4 (MVP form) | Done: `registers/approvals/<YYYY-MM>.csv`, append-only, rule citations checked. Real decision files are gitignored; production storage is a documented requirement, not built |
 | `sources/reconciliation.py` | — | Interface and local CSV adapter done, synthetic data only. No real source connected |
 | `classify.py` | — | Done: classification, safe repeated imports, version conflicts |
+| `mappings.py` | — | Done: register, validation, resolution for bank lines. Production register header-only: real mappings wait on Finance and GEIDIMCP-48 |
+| `pipeline.py` | — | Done: one in-memory run shared by `run` and `review` |
+| `review.py` | 5.1 | Done: static monthly review page |
 | `allocations.py` | brief §4 | Split engine done. No drivers chosen |
 | `revenue.py` | 3.4 (register side) | Validation and hard/candidate classing done. Automatic matching blocked on ConnectWise access (3.2) and GEIDIMCP-94 |
-| `audit.py` | 5.3 | Done |
+| `audit.py` | 5.3 | Done: run manifest and reference-pack checksum verification |
 | `sources/xero.py` | 1.6 / GEIDIMCP-103 | Blocked: raises `SourceBlocked` |
 | `sources/cw_mirror.py` | 3.2 | Blocked: Octelium access |
 | `sources/entra.py` | 2.4 | Blocked: GEIDIMCP-11 |
 | `sources/fiscus.py` | — | Blocked: read path not agreed with Nicko (RECONCILIATION_INTEGRATION §5) |
+| `registers/business_unit_mappings.csv` | — | Header-only until Finance approves mappings (RECONCILIATION_INTEGRATION §9) |
 
 Questions that block further work: [QUESTIONS_FOR_NICKO_AND_SUZYN.md](docs/Profit_Centres_AI_Reference_Pack/QUESTIONS_FOR_NICKO_AND_SUZYN.md) (items marked ★).

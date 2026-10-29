@@ -11,7 +11,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from profit_centres._io import parse_date, parse_optional_date, read_rows, write_rows
-from profit_centres.model import CONFIDENCE_LEVELS, ExceptionItem, ExpenseLine, OwnerAssignment
+from profit_centres.model import CONFIDENCE_LEVELS, ExceptionCategory, ExceptionItem, ExpenseLine, OwnerAssignment
 
 COLUMNS = (
     "subject", "entity", "owner_upn", "centre_ref", "evidence", "confidence",
@@ -98,16 +98,18 @@ def apply_owners(
     for (supplier, entity, kind), line_ids in sorted(issues.items()):
         reason, info = needed[kind]
         owner = owned[line_ids[0]].owner_upn if kind == "low" else ""
-        exceptions.append(ExceptionItem(f"{supplier} @ {entity}", reason, info, raised_at, owner, tuple(sorted(line_ids))))
+        exceptions.append(ExceptionItem(
+            f"{supplier} @ {entity}", reason, info, raised_at, owner, tuple(sorted(line_ids)), ExceptionCategory.OWNERSHIP,
+        ))
     return owned, exceptions
 
 
 def write_exception_queue(exceptions: list[ExceptionItem], path: Path) -> None:
     write_rows(
         path,
-        ("subject", "reason", "information_needed", "raised_at", "owner", "line_count", "line_ids"),
+        ("category", "subject", "reason", "information_needed", "raised_at", "owner", "line_count", "line_ids"),
         (
-            (e.subject, e.reason, e.information_needed, e.raised_at, e.owner, len(e.line_ids), " ".join(e.line_ids))
-            for e in sorted(exceptions, key=lambda e: (e.subject, e.reason))
+            (e.category.value, e.subject, e.reason, e.information_needed, e.raised_at, e.owner, len(e.line_ids), " ".join(e.line_ids))
+            for e in sorted(exceptions, key=lambda e: (e.category.value, e.subject, e.reason))
         ),
     )

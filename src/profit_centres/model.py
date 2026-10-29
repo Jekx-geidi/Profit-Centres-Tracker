@@ -197,6 +197,18 @@ class RevenueLink:
         return self.method in HARD_LINK_METHODS and bool(self.revenue_source_id) and bool(self.evidence)
 
 
+class ExceptionCategory(StrEnum):
+    OWNERSHIP = "ownership"
+    BUSINESS_UNIT_MAPPING = "business_unit_mapping"
+    BANK_MATCHING = "bank_matching"
+    CONFLICTING_RECORDS = "conflicting_records"
+    RULES = "rules"
+    EVIDENCE = "evidence"
+    DECISIONS = "decisions"
+    REVENUE_LINK = "revenue_link"
+    SOURCE_DATA = "source_data"
+
+
 @dataclass(frozen=True)
 class ExceptionItem:
     subject: str
@@ -205,3 +217,30 @@ class ExceptionItem:
     raised_at: str  # period or run date, kept as text so outputs stay deterministic
     owner: str = ""
     line_ids: tuple[str, ...] = field(default=())
+    category: ExceptionCategory = ExceptionCategory.SOURCE_DATA
+
+
+MAPPING_STATUSES = ("proposed", "approved", "rejected")
+
+
+@dataclass(frozen=True)
+class BusinessUnitMapping:
+    """A source system's Business Unit → a centre reference (GEIDIMCP-48).
+
+    The source keeps its own list (Fiscus is authoritative for its Business
+    Units). This register only says how a source name maps to a centre, and
+    only `approved` rows are ever applied.
+    """
+
+    source_system: str
+    source_business_unit: str
+    centre_ref: str
+    effective_from: date
+    effective_to: date | None
+    status: str
+    evidence: str
+    approved_by: str
+    source: str = ""  # file:row
+
+    def in_force(self, on: date) -> bool:
+        return self.effective_from <= on and (self.effective_to is None or on <= self.effective_to)

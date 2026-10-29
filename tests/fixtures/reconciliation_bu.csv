@@ -1,0 +1,11 @@
+source_system,account_ref,source_id,source_version,entity,date,direction,amount,currency,transaction_type,status,counterparty,description,parent_source_id,business_unit_ref,matched_system,matched_document_id,match_method,match_confidence,evidence
+synthetic-recon,acct-C,B1,1,Geidi IT Services,2026-10-02,out,100.00,AUD,payment,reconciled,Example Cloud,card,,IT,,,,,synthetic
+synthetic-recon,acct-C,B2,1,Geidi IT Services,2026-10-03,out,200.00,AUD,payment,reconciled,Sample Ads,card,,Marketing,,,,,synthetic
+synthetic-recon,acct-C,B3,1,Geidi IT Services,2026-09-20,out,300.00,AUD,payment,reconciled,Sample CRM,card,,Sales,,,,,synthetic
+synthetic-recon,acct-C,B4,1,Geidi IT Services,2026-10-20,out,310.00,AUD,payment,reconciled,Sample CRM,card,,Sales,,,,,synthetic
+synthetic-recon,acct-C,B5,1,Geidi IT Services,2026-10-04,out,40.00,AUD,payment,reconciled,Sample Cafe,card,,,,,,,synthetic
+synthetic-recon,acct-C,B6,1,Geidi IT Services,2026-10-05,out,50.00,AUD,payment,reconciled,Sample Taxi,card,,Unknown,,,,,synthetic
+synthetic-recon,acct-C,B7,1,Geidi IT Services,2026-10-06,out,60.00,AUD,payment,reconciled,Sample Law,card,,Legal,,,,,synthetic
+synthetic-recon,acct-C,B8,1,Geidi IT Services,2026-10-07,out,70.00,AUD,payment,reconciled,Sample Audit,card,,Finance,,,,,synthetic
+synthetic-recon,acct-C,B9,1,Geidi IT Services,2026-10-08,out,80.00,AUD,payment,reconciled,Sample Ops,card,,Operations,,,,,synthetic
+synthetic-recon,acct-C,B10,1,Geidi IT Services,2026-10-09,out,90.00,PHP,transfer,reconciled,Geidi Pty Ltd,own account,,IT,,,,,synthetic

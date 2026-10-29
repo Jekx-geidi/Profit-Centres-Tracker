@@ -1,0 +1,6 @@
+# Reference pack: check out the exact bytes FILE_MANIFEST_SHA256.txt hashed, on
+# every platform and whatever core.autocrlf says. The original pack is mixed:
+# the brief was hashed with CRLF line endings, everything else with LF.
+# Git stores all of them as LF; only checkout differs. Later lines win.
+docs/Profit_Centres_AI_Reference_Pack/** text eol=lf
+docs/Profit_Centres_AI_Reference_Pack/cost-center-and-transaction-allocation-brief.md text eol=crlf
