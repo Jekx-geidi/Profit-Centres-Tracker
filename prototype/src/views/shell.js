@@ -4,7 +4,7 @@ import { ROLES } from "../roles.js";
 import { person } from "./ui.js";
 
 export const ROUTES = [
-  ["dashboard", "Overview"],
+  ["dashboard", "Dashboard"],
   ["register", "Expense register"],
   ["review", "Cost-owner review"],
   ["exceptions", "Exceptions"],
