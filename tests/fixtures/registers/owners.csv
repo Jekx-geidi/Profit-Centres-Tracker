@@ -1,0 +1,4 @@
+subject,entity,owner_upn,centre_ref,evidence,confidence,effective_from,effective_to,assigned_by
+Example Cloud,,alex@example.test,,synthetic fixture,high,2026-01-01,,fixture
+Sample Licences,Geidi IT Services,sam@example.test,,synthetic fixture,low,2026-01-01,,fixture
+Demo Contractor,,alex@example.test,,synthetic fixture,medium,2026-01-01,,fixture

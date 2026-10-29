@@ -1,0 +1,10 @@
+entity,invoice_id,line_number,date,supplier,account_code,description,amount,currency,tracking,recurring_class,internal_or_passthrough
+Geidi IT Services,INV-1001,1,2026-09-03,Example Cloud,6-410,Cloud hosting Sep,1200.00,AUD,,recurring,
+Geidi IT Services,INV-1101,1,2026-10-03,Example Cloud,6-410,Cloud hosting Oct,1250.00,AUD,,recurring,
+Geidi IT Services,INV-1102,1,2026-10-05,Sample Licences,6-420,Licences Oct,400.00,AUD,,recurring,passthrough
+Geidi IT Services,INV-1102,2,2026-10-05,Sample Licences,6-420,Licences Oct add-on,40.00,AUD,,recurring,passthrough
+Geidi Pty Ltd,B-77,1,2026-10-10,Demo Contractor,6-300,Services Oct,10000.00,PHP,,one-off,
+Geidi Pty Ltd,B-77,2,2026-10-10,Demo Contractor,2-101,Withholding tax,-200.00,PHP,,,
+Geidi Pty Ltd,B-78,1,2026-10-12,Demo Contractor,2-101,Withholding tax only,-50.00,PHP,,,
+Geidi IT Services,INV-1103,1,2026-10-20,Example Cloud,6-410,Cloud credit,-30.00,AUD,,recurring,
+Geidi Pty Ltd,B-79,1,2026-10-21,Unowned Supplier,6-500,Misc,99.00,PHP,,one-off,

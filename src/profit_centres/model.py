@@ -1,0 +1,142 @@
+"""Canonical records (ARCHITECTURE_PROPOSAL.md §3.2, DATA_CONTRACT.md).
+
+Records are immutable. Amounts are Decimal, never float. Every record that
+comes from a source system carries source_system + source_id.
+"""
+
+from __future__ import annotations
+
+import hashlib
+from dataclasses import dataclass, field
+from datetime import date
+from decimal import Decimal
+
+CONFIDENCE_LEVELS = ("high", "medium", "low")
+
+DECISIONS = ("approved", "queried", "rejected", "auto-approved-by-rule")
+
+# Only these methods may be reported as a "hard link" (Paul's requirement R5).
+HARD_LINK_METHODS = ("direct_id", "procurement_link")
+REVENUE_LINK_METHODS = HARD_LINK_METHODS + ("agreement_addition", "manual")
+
+
+def make_line_id(source_system: str, entity: str, source_id: str, line_index: int) -> str:
+    """Stable line ID. Derived from source identity, never from row order."""
+    key = "\x1f".join((source_system, entity, source_id, str(line_index)))
+    return "el_" + hashlib.sha256(key.encode("utf-8")).hexdigest()[:16]
+
+
+@dataclass(frozen=True)
+class ExpenseLine:
+    line_id: str
+    source_system: str
+    source_id: str
+    line_index: int
+    entity: str
+    supplier: str
+    account_code: str
+    description: str
+    amount: Decimal
+    currency: str
+    date: date
+    tracking: str = ""
+    recurring_class: str = ""
+    internal_or_passthrough: str = ""
+    withholding_tax: Decimal = Decimal("0")
+
+    @property
+    def period(self) -> str:
+        return self.date.strftime("%Y-%m")
+
+
+@dataclass(frozen=True)
+class SupplierAccount:
+    supplier: str
+    entity: str
+    billing_account_ref: str = ""
+    vendor_login_identity: str = ""
+
+
+@dataclass(frozen=True)
+class CentreRef:
+    """Pointer only. The centre list lives in Omega / Xero (GEIDIMCP-48)."""
+
+    omega_term_id: str = ""
+    xero_tracking_option: str = ""
+
+
+@dataclass(frozen=True)
+class OwnerAssignment:
+    subject: str  # supplier name, matched case-insensitively
+    entity: str  # blank = all entities
+    owner_upn: str
+    evidence: str
+    confidence: str
+    effective_from: date
+    effective_to: date | None
+    assigned_by: str
+    centre_ref: str = ""
+
+    def covers(self, line: ExpenseLine) -> bool:
+        if self.subject.casefold() != line.supplier.casefold():
+            return False
+        if self.entity and self.entity != line.entity:
+            return False
+        if line.date < self.effective_from:
+            return False
+        return self.effective_to is None or line.date <= self.effective_to
+
+
+@dataclass(frozen=True)
+class ApprovalRule:
+    rule_id: str
+    owner_upn: str
+    subject: str  # supplier name, or "*" for any supplier the owner owns
+    entity: str  # blank = all entities
+    max_amount: Decimal
+    currency: str
+    tolerance_pct: Decimal
+    valid_from: date
+    valid_to: date
+    created_by: str
+    revoked_at: date | None = None
+
+    @property
+    def ceiling(self) -> Decimal:
+        return self.max_amount * (1 + self.tolerance_pct / 100)
+
+
+@dataclass(frozen=True)
+class ApprovalDecision:
+    period: str
+    line_id: str
+    owner_upn: str
+    decision: str
+    rule_id: str
+    decided_at: str
+    channel: str
+
+
+@dataclass(frozen=True)
+class RevenueLink:
+    cost_line_id: str
+    revenue_source: str
+    revenue_source_id: str
+    customer_key: str
+    method: str
+    confidence: str
+    evidence: str
+
+    @property
+    def is_hard(self) -> bool:
+        return self.method in HARD_LINK_METHODS and bool(self.revenue_source_id) and bool(self.evidence)
+
+
+@dataclass(frozen=True)
+class ExceptionItem:
+    subject: str
+    reason: str
+    information_needed: str
+    raised_at: str  # period or run date, kept as text so outputs stay deterministic
+    owner: str = ""
+    line_ids: tuple[str, ...] = field(default=())

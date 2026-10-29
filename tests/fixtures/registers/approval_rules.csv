@@ -1,0 +1,3 @@
+rule_id,owner_upn,subject,entity,max_amount,currency,tolerance_pct,valid_from,valid_to,created_by,revoked_at
+R-001,alex@example.test,Example Cloud,,1200.00,AUD,5,2026-07-01,2026-12-31,alex@example.test,
+R-002,sam@example.test,Sample Licences,,500.00,AUD,0,2026-07-01,2026-12-31,sam@example.test,2026-10-01
