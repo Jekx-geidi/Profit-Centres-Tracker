@@ -20,7 +20,7 @@ checks:
   before_script:
     # The runner may check out as a different user; git refuses such repos by default.
     - git config --global --add safe.directory "$CI_PROJECT_DIR"
-    - python -m pip install -e ".[dev]"
+    - python -m pip install -e ".[dev,auth]"
   script:
     - python -m pytest -q
     - python -m profit_centres verify-reference-pack
@@ -41,14 +41,14 @@ prototype:
     - if: $CI_COMMIT_BRANCH
 
 # Database, loader, reporting and security tests against a throwaway PostgreSQL that exists only
-# for this job: 15 (Supabase's major version) and 16. Synthetic seed only; no Supabase project
+# for this job: 15, 16 and 17 (the Supabase development project runs 17). Synthetic seed only; no Supabase project
 # or Geidi database is touched. The tests create the gateway, pipeline and reader logins they need.
 db-migrations:
   stage: check
   image: python:3.11
   parallel:
     matrix:
-      - PG_VERSION: ["15", "16"]
+      - PG_VERSION: ["15", "16", "17"]
   services:
     - name: postgres:$PG_VERSION
       alias: postgres
@@ -61,9 +61,9 @@ db-migrations:
       - .cache/pip
   before_script:
     - git config --global --add safe.directory "$CI_PROJECT_DIR"
-    - python -m pip install -e ".[dev,db]"
+    - python -m pip install -e ".[dev,db,auth]"
   script:
-    - python -m pytest -q -rs tests/test_db_static.py tests/test_db_migrations.py tests/test_db_loader.py tests/test_db_reporting.py tests/test_db_security.py
+    - python -m pytest -q -rs tests/test_db_static.py tests/test_db_migrations.py tests/test_db_loader.py tests/test_db_reporting.py tests/test_db_security.py tests/test_db_auth.py
     # Fail the job if the database tests were skipped rather than run
     - python -m pytest -q tests/test_db_security.py::test_server_meets_the_supported_floor 2>&1 | grep -q "1 passed"
   rules:
