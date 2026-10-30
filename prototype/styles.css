@@ -64,6 +64,18 @@ a { color: var(--accent); }
 .side .design-credits { margin: 28px 14px 0; padding: 10px 14px; font-size: 11px; color: #c7ddeb; }
 .menu-toggle { display: none; }
 .menu-toggle .solar-icon { margin-right: 0; width: 24px; height: 24px; }
+/* Reference-inspired sidebar surfaces; existing navigation and controls keep their roles. */
+.side #main-nav { padding: 8px 0 18px; border-bottom: 1px solid rgba(255, 255, 255, .1); }
+.side #main-nav a { min-height: 46px; margin-top: 4px; margin-bottom: 4px; padding: 10px 12px; gap: 12px;
+  border: 1px solid transparent; border-left-width: 3px; border-radius: 10px; color: #bfd0dd; font-size: 14px; font-weight: 600; }
+.side #main-nav a:hover { background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .13); color: #fff; }
+.side #main-nav a[aria-current="page"] { background: linear-gradient(90deg, rgba(255, 255, 255, .04), rgba(52, 119, 176, .28) 65%, rgba(52, 119, 176, .48));
+  border-color: rgba(127, 185, 230, .24); border-left-color: var(--orange); color: #fff; font-weight: 750; box-shadow: inset -12px 0 20px -20px #7fb9e6; }
+.side .collapse-toggle { min-height: 44px; background: rgba(255, 255, 255, .025); border-color: rgba(255, 255, 255, .14); border-radius: 10px; }
+.side .collapse-toggle:hover:not(:disabled) { background: rgba(255, 255, 255, .07); border-color: rgba(255, 255, 255, .28); }
+.side .account { min-height: 60px; padding: 10px; background: rgba(255, 255, 255, .035); border-color: rgba(255, 255, 255, .16); border-radius: 12px; }
+.side .account:hover:not(:disabled), .side .account[aria-expanded="true"] { background: rgba(255, 255, 255, .075); border-color: rgba(127, 185, 230, .4); }
+
 main { padding: 28px 32px 48px; min-width: 0; max-width: 1540px; width: 100%; scroll-margin-top: 200px; }
 main:focus { outline: none; }
 .page-head { margin-bottom: 22px; }
