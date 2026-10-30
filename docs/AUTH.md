@@ -117,6 +117,7 @@ There are four read-only operations: `whoami`, `expense_summary`, `open_exceptio
 - **MCP** (`python -m profit_centres mcp`): JSON-RPC 2.0 over stdio, with `initialize`, `ping`, `tools/list` and `tools/call`.
   - Every tool is annotated `readOnlyHint: true`, `destructiveHint: false`.
   - The token is re-read and re-verified on every call, so a token file can be refreshed without restarting.
+- **Prototype-data MCP** (`python -m profit_centres mcp-demo`): a separate, sign-in-free server over the website's synthetic dataset (`prototype/data/synthetic.json`), with nine read-only tools (overview, expense summary and lines, line detail, exceptions, cost decisions, card and bank activity, reference data). It refuses any file not marked `synthetic` or naming anyone outside `example.test`, so it can never serve real data; real data only ever goes through the authenticated `mcp` above.
 - **No write tools.** Registering a write operation raises an error, and so does building the MCP server over one. Adding writes needs approval and a separate design: the app role, four-eyes rules, and audit of the calling agent.
 
 ## 8. Decisions needed

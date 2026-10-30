@@ -276,6 +276,22 @@ def cmd_mcp(args) -> int:
     return 0
 
 
+def cmd_mcp_demo(args) -> int:
+    try:
+        from profit_centres.server.demo import DEFAULT_DATA, DemoMcpServer, DemoService, NotSynthetic, load
+    except ImportError:
+        print('The MCP server needs the auth extra: pip install -e ".[auth]"', file=sys.stderr)
+        return 2
+    path = args.data or DEFAULT_DATA
+    try:
+        load(path)  # refuse to start on a missing or non-synthetic file
+    except NotSynthetic as err:
+        print(f"Not started: {err}", file=sys.stderr)
+        return 2
+    DemoMcpServer(DemoService(path)).serve()
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="profit_centres")
     parser.add_argument("--registers", type=Path, default=Path("registers"))
@@ -299,6 +315,8 @@ def main(argv: list[str] | None = None) -> int:
     api = sub.add_parser("serve-api", help="opt-in: read-only HTTP API on 127.0.0.1 (docs/AUTH.md)")
     api.add_argument("--port", type=int, default=8780)
     sub.add_parser("mcp", help="opt-in: read-only MCP server over stdio (docs/AUTH.md)")
+    demo = sub.add_parser("mcp-demo", help="read-only MCP over the prototype's synthetic dataset (no sign-in)")
+    demo.add_argument("--data", type=Path, help="default: prototype/data/synthetic.json")
 
     verify = sub.add_parser("verify-reference-pack", help="check the reference pack against its SHA-256 manifest")
     verify.add_argument("--manifest", type=Path, default=REFERENCE_PACK_MANIFEST)
@@ -313,6 +331,7 @@ def main(argv: list[str] | None = None) -> int:
         "verify-reference-pack": cmd_verify_reference_pack,
         "serve-api": cmd_serve_api,
         "mcp": cmd_mcp,
+        "mcp-demo": cmd_mcp_demo,
     }[args.command](args)
 
 

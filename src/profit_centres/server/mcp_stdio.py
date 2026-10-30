@@ -30,6 +30,9 @@ INSTRUCTIONS = ("Read-only access to Profit Centres for the signed-in user. Amou
 
 
 class McpServer:
+    server_info = SERVER_INFO
+    instructions = INSTRUCTIONS
+
     def __init__(self, service: ReadService, token_source: Callable[[], str | None]):
         self.service = service
         self.token_source = token_source
@@ -54,7 +57,7 @@ class McpServer:
             asked = params.get("protocolVersion") if isinstance(params, dict) else None
             version = asked if asked in PROTOCOL_VERSIONS else PROTOCOL_VERSIONS[0]
             return _result(msg_id, {"protocolVersion": version, "capabilities": {"tools": {"listChanged": False}},
-                                    "serverInfo": SERVER_INFO, "instructions": INSTRUCTIONS})
+                                    "serverInfo": self.server_info, "instructions": self.instructions})
         if method == "ping":
             return _result(msg_id, {})
         if method == "tools/list":
