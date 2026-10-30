@@ -91,6 +91,18 @@ def test_security_definer_functions_pin_their_search_path():
             assert "set search_path = profit_centres, pg_temp" in header, match.group(1)
 
 
+def test_every_function_pins_its_search_path_by_the_last_migration():
+    """0011: no function may resolve names through the caller's search_path (advisor lint 0011)."""
+    pinned, created = set(), set()
+    for text in SQL.values():
+        for match in re.finditer(r"create (?:or replace )?function (profit_centres\.\w+)\(.*?\$\$", text, re.S):
+            created.add(match.group(1))
+            (pinned.add if "set search_path = profit_centres, pg_temp" in match.group(0).lower() else pinned.discard)(match.group(1))
+        for name in re.findall(r"alter function (profit_centres\.\w+)\([^;]*?set search_path = profit_centres, pg_temp;", text, re.S):
+            pinned.add(name)
+    assert created and created <= pinned, sorted(created - pinned)
+
+
 def test_seed_refuses_without_the_development_flag_and_is_synthetic():
     assert "current_setting('profit_centres.allow_synthetic_seed', true)" in SEED and "raise exception" in SEED
     emails = set(re.findall(r"[\w.+-]+@[\w.-]+\.\w+", SEED))

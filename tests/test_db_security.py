@@ -403,6 +403,55 @@ def test_hardening_migration_refuses_to_run_twice_and_rolls_back(dbname):
         assert s.execute("select count(*) from profit_centres.schema_migrations").fetchone()[0] == before
 
 
+# --- 0011: function search paths ---
+
+def test_every_function_pins_its_search_path(dbname):
+    with owner(dbname) as s:
+        assert s.execute("select p.oid::regprocedure::text from pg_proc p where p.pronamespace = 'profit_centres'::regnamespace "
+                         "and not coalesce('search_path=profit_centres, pg_temp' = any(p.proconfig), false) "
+                         "order by 1").fetchall() == []
+
+
+def test_a_callers_search_path_cannot_hijack_a_policy_helper(dbname):
+    """Before 0011, is_actor() resolved lower() through the caller's search_path. A caller who put a
+    schema ahead of pg_catalog could make is_actor() true for every row and read others' decisions."""
+    with owner(dbname) as s:
+        s.execute("create schema pc_evil")
+        s.execute("create function pc_evil.lower(text) returns text language sql as $$ select profit_centres.current_actor() $$")
+        s.execute("grant usage on schema pc_evil to profit_centres_app")
+        s.execute("grant execute on function pc_evil.lower(text) to profit_centres_app")
+    with gateway(dbname, "sam@example.test") as sam:
+        sql = "select count(*) from profit_centres.cost_approval_decisions"
+        assert sam.execute(sql).fetchone()[0] == 1
+        sam.execute("set search_path = pc_evil, pg_catalog")
+        assert sam.execute(sql).fetchone()[0] == 1  # still only sam's own decision
+
+
+def test_decisions_recorded_before_0011_still_verify_after_it(template):
+    """Pinning must not change cost_decision_hash: the chain on DEV/production predates 0011."""
+    name = f"pc_s_{uuid.uuid4().hex[:10]}"
+    files = db.migration_files()
+    with admin() as c:
+        c.execute(f"create database {name}")
+    try:
+        with owner(name) as s:
+            db.apply(s, files[:10])
+            s.execute("set profit_centres.allow_synthetic_seed = 'on'")
+            s.execute(db.SYNTHETIC_SEED.read_text(encoding="utf-8"))
+        with gateway(name, "alex@example.test") as a:
+            decide(a, "alex@example.test", CLOUD_LINE, "2026-11-03T09:00:00+08:00")
+        with owner(name) as s:
+            before = s.execute("select row_hash from profit_centres.cost_approval_decisions").fetchall()
+            db.apply(s, files[10:])
+            assert s.execute("select row_hash from profit_centres.cost_approval_decisions").fetchall() == before
+            assert s.execute("select * from profit_centres.verify_cost_decision_chain()").fetchall() == []
+            assert s.execute("select profit_centres.cost_decision_hash(d) = d.row_hash "
+                             "from profit_centres.cost_approval_decisions d").fetchone()[0]
+    finally:
+        with admin() as c:
+            c.execute(f"drop database if exists {name} with (force)")
+
+
 def test_server_meets_the_supported_floor(dbname):
     with owner(dbname) as s:
         assert s.execute("select current_setting('server_version_num')::int").fetchone()[0] >= 150000
