@@ -78,7 +78,7 @@ let returnFocus = "";
 function openDialog(title, body, submitLabel, onSubmit) {
   returnFocus = document.activeElement instanceof HTMLElement ? selectorFor(document.activeElement) : "";
   dialog.innerHTML = html`<form method="dialog" class="dialog-form">
-    <h2 id="dialog-title">${title}</h2>
+    <header class="dialog-header"><h2 id="dialog-title">${title}</h2></header>
     <div class="dialog-body">${body}</div>
     <div class="actions">${submitLabel ? html`<button type="submit" value="ok">${submitLabel}</button>` : ""}
       <button type="submit" value="cancel" class="secondary" formnovalidate>${submitLabel ? "Cancel" : "Close"}</button></div>

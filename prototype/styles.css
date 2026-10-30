@@ -163,8 +163,11 @@ details summary { cursor: pointer; color: var(--accent); font-size: 13px; }
 
 dialog { color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 0; width: min(560px, calc(100vw - 32px)); box-shadow: 0 20px 55px rgba(0, 0, 0, .35); }
 dialog::backdrop { background: rgba(20, 32, 46, .45); }
-.dialog-form { padding: 18px 20px; }
-.dialog-form h2 { margin: 0 0 10px; }
+.dialog-form { padding: 0; }
+.dialog-header { padding: 16px 20px; background: var(--blue); color: #fff; border-radius: 11px 11px 0 0; }
+.dialog-header h2 { margin: 0; font-size: 20px; }
+.dialog-body { padding: 18px 20px 0; }
+.dialog-form > .actions { margin-top: 0; padding: 18px 20px 20px; }
 .state-panel { max-width: 640px; margin: 60px auto; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 24px; }
 .state-panel.error { border-color: #f0bcbc; }
 
