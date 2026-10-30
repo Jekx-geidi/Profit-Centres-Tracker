@@ -3,7 +3,7 @@ import { completeness, coverage, ledger } from "../domain.js";
 import { html } from "../html.js";
 import { can } from "../roles.js";
 import { periodLines, statusOf } from "./common.js";
-import { countBars, coverageMeter, expenseTrends, reviewDonut } from "./dashboard-charts.js";
+import { countBars, coverageMeter, expenseTrends, reviewDonut, readinessGauge } from "./dashboard-charts.js";
 import { EXCEPTION_VIEWS } from "./exceptions.js";
 import { currencyTotals, pill, table } from "./ui.js";
 import { icon } from "./icons.js";
@@ -37,17 +37,15 @@ export function renderDashboard(state) {
 <div class="dashboard">
   <div class="dashboard-metrics">
     <section class="metric expense-metric" aria-labelledby="c-exp"><h2 id="c-exp">${icon("wallet-money")}<span>Accounting expenses</span></h2>
-      <svg class="expense-card-art" viewBox="0 0 256 256" fill="none" aria-hidden="true" focusable="false">
-        <g transform="translate(52 19) scale(1.4)" fill="currentColor"><path d="M46 4H66V20C79 21 88 24 95 27L87 53L64 46V37L35 55L64 71V62C84 68 98 79 98 98C98 119 84 132 66 137V152H46V138C32 138 18 134 6 129L14 104C23 108 34 112 46 112V123L73 105L46 89V97C23 90 9 78 9 59C9 37 23 25 46 20Z"/></g>
-      </svg>
+      <img class="expense-card-art" src="assets/profit-centres-favicon.png" alt="">
       ${currencyTotals(lines)}<p>Selected month · each currency kept separate</p><a href="#/register">View expense register</a>
     </section>
-    <section class="metric" aria-labelledby="c-own"><h2 id="c-own">${icon("user-check-rounded")}<span>Ownership coverage</span></h2>
+    <section class="metric ownership-metric" aria-labelledby="c-own"><h2 id="c-own">${icon("user-check-rounded")}<span>Ownership coverage</span></h2>
       <p class="metric-value ${c.total ? "" : "metric-unavailable"}">${pct(c.owned)}</p>${coverageMeter(c.owned, c.total, "Ownership coverage")}
       <p class="metric-description">${c.owned} of ${c.total} lines have an owner</p>
       <span class="metric-foot">${c.total - c.owned} without an accountable owner</span>
     </section>
-    <section class="metric" aria-labelledby="c-pend"><h2 id="c-pend">${icon("checklist")}<span>Pending cost-owner reviews</span></h2>
+    <section class="metric pending-metric" aria-labelledby="c-pend"><h2 id="c-pend">${icon("checklist")}<span>Pending cost-owner reviews</span></h2>
       <p class="metric-value">${awaiting}<span class="metric-unit">lines</span></p>
       <p class="metric-description">Awaiting a decision or clarification</p>
       <a class="metric-foot" href="#/review">Open the review workspace</a>
@@ -76,8 +74,7 @@ export function renderDashboard(state) {
     </section>
     <section class="dashboard-panel" aria-labelledby="h-coverage">
       <div class="panel-heading"><div><h2 id="h-coverage">Allocation readiness</h2><p>Selected month · accounting lines</p></div></div>
-      <div class="readiness-row"><div><span>Accountable owner</span><strong>${pct(c.owned)}</strong></div>${coverageMeter(c.owned, c.total, "Accountable owner")}<p>${c.owned} of ${c.total} lines assigned</p></div>
-      <div class="readiness-row"><div><span>Approved cost centre</span><strong>${pct(c.centred)}</strong></div>${coverageMeter(c.centred, c.total, "Cost-centre coverage")}<p>${c.centred} of ${c.total} lines assigned</p></div>
+      <div class="readiness-gauges">${readinessGauge(c.owned, c.total, "Accountable owner")}${readinessGauge(c.centred, c.total, "Approved cost centre")}</div>
       <div class="evidence-summary"><h3>Card and bank activity</h3>${can(state.role, "read_card_and_bank_evidence")
         ? html`<p><strong>${state.data.card.filter((t) => t.period === state.period).length}</strong> Fiscus card rows · <strong>${state.data.bank.filter((b) => b.period === state.period).length}</strong> bank lines</p><p class="note">Evidence of money moving, never added to expense.</p>`
         : html`<p class="na">Not available to your role: card and bank evidence is visible to Finance only.</p>`}</div>

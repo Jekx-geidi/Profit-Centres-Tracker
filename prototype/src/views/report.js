@@ -7,7 +7,7 @@ import { periodLines, statusOf } from "./common.js";
 import { card, currencyTotals, demoTag, money, person, pill, table } from "./ui.js";
 
 /** @param {import("../store.js").State} state */
-export function renderReport(state) {
+export function renderReport(state, downloadable = true) {
   const lines = periodLines(state);
   const c = coverage(lines);
   const counts = {};
@@ -22,6 +22,7 @@ export function renderReport(state) {
   const fees = (cur) => cardRows.filter((t) => t.currency === cur && t.type === "fee");
 
   return html`
+${downloadable ? html`<section class="report-downloads" aria-labelledby="download-title"><div><h2 id="download-title">Download your report</h2><p>${state.period} · Data visible to your current role. Currency totals remain separate.</p></div><div class="actions"><button type="button" data-action="download-report" data-format="xlsx">Download Excel (.xlsx)</button><button type="button" class="secondary" data-action="download-report" data-format="csv">Download CSV</button><button type="button" class="secondary" data-action="download-report" data-format="html">Download full report</button></div></section>` : ""}
 <div class="grid">
   ${card("Expense totals by currency", currencyTotals(lines), "r-tot")}
   ${card("Approval progress", html`<p class="big">${decided} <span class="of">of ${c.total}</span></p>

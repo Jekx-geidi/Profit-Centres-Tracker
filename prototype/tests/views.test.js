@@ -131,7 +131,7 @@ test("navigation is responsive and states the current page", () => {
   const closed = shell(s, "register");
   assert.match(closed, /class="menu-toggle"[^>]*aria-expanded="false"[^>]*aria-controls="main-nav"/);
   assert.match(closed, /<ul id="main-nav" class="">/);
-  assert.match(closed, /<a href="#\/register"\s+aria-current="page"><svg[^>]+aria-hidden="true"[\s\S]*?<span>Expense register<\/span><\/a>/);
+  assert.match(closed, /<a href="#\/register"\s+aria-current="page"><svg[^>]+aria-hidden="true"[\s\S]*?<span class="nav-label">Expense register<\/span><\/a>/);
   assert.equal(count(closed, 'aria-current="page"'), 1);
   const open = shell(s, "register", true);
   assert.match(open, /aria-expanded="true"/);
@@ -141,12 +141,31 @@ test("navigation is responsive and states the current page", () => {
   assert.match(css, /@media \(max-width: 900px\)[\s\S]*\.menu-toggle \{ display: inline-block/);
 });
 
+test("the sidebar collapses to icons without losing link names", () => {
+  const s = stateAs("finance");
+  const expanded = renderShell(s, { route: "register", navOpen: false }, "").value;
+  assert.match(expanded, /<div class="layout">/);
+  assert.match(expanded, /class="collapse-toggle"[^>]*aria-expanded="true"[^>]*aria-controls="main-nav"[^>]*title="Collapse sidebar"/);
+  assert.doesNotMatch(expanded, /<a href="#\/register"[^>]*title=/);
+  const collapsed = renderShell(s, { route: "register", navOpen: false, navCollapsed: true }, "").value;
+  assert.match(collapsed, /<div class="layout nav-collapsed">/);
+  assert.match(collapsed, /class="collapse-toggle"[^>]*aria-expanded="false"[^>]*title="Expand sidebar"/);
+  for (const [route, label] of ROUTES) {
+    // Each link keeps its text (visually hidden by CSS) and gains a tooltip
+    assert.match(collapsed, new RegExp(`<a href="#/${route}"[^>]*title="${label}"[^>]*>[\\s\\S]*?<span class="nav-label">${label}</span></a>`));
+  }
+  const css = readFileSync(join(ROOT, "styles.css"), "utf-8");
+  assert.match(css, /\.layout\.nav-collapsed \{ grid-template-columns: 72px 1fr; \}/);
+  assert.match(css, /\.nav-collapsed \.side \.nav-label \{ position: absolute;[^}]*clip: rect\(0 0 0 0\)/);  // hidden visually, not from screen readers
+  assert.match(css, /@media \(max-width: 900px\)[\s\S]*\.collapse-toggle \{ display: none; \}/);
+});
+
 test("the shell is honest and accessible", () => {
   const html = shell(stateAs("finance"));
   assert.match(html, /<a class="skip" href="#main">/);
   assert.match(html, /<main id="main" tabindex="-1">/);
   assert.match(html, /Demonstration only\./);
-  assert.match(html, /Demo role \(not a sign-in\)/);
+  assert.match(html, /Impersonate role \(demo\)/);
   assert.match(html, /aria-live="polite"/);
   assert.equal(count(html, "<select"), count(html, "<label>"));  // every select sits inside a label
 });
@@ -179,7 +198,10 @@ test("the prototype cannot reach any service", () => {
     .filter((f) => String(f).endsWith(".js")).map((f) => join("src", String(f)))];
   for (const file of files) {
     const text = readFileSync(join(ROOT, file), "utf-8");
-    assert.doesNotMatch(text, /https?:\/\/(?!www\.w3)/i, file);
+    // Office XML namespace identifiers are workbook metadata, never network requests.
+    const networkText = file.replaceAll('\\', '/') === 'src/xlsx.js'
+      ? text.replace(/http:\/\/schemas\.openxmlformats\.org\/[a-zA-Z0-9/]+/g, '') : text;
+    assert.doesNotMatch(networkText, /https?:\/\/(?!www\.w3)/i, file);
     assert.doesNotMatch(text, /service_role|postgres(ql)?:\/\/|supabase\.co|apikey|Bearer /i, file);
     assert.doesNotMatch(text, /XMLHttpRequest|WebSocket|sendBeacon|indexedDB/, file);
     // Only the theme bootstrap may persist its tested light/dark preference.

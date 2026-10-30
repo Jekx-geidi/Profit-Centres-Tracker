@@ -1,7 +1,7 @@
 // @ts-check
 import { html } from "../html.js";
 
-const NAMES = new Set(["widget-2", "bill-list", "checklist", "danger-triangle", "buildings-2", "chart-square", "wallet-money", "hamburger-menu", "user-check-rounded", "moon", "sun-2"]);
+const NAMES = new Set(["widget-2", "bill-list", "checklist", "danger-triangle", "buildings-2", "chart-square", "wallet-money", "hamburger-menu", "user-check-rounded", "moon", "sun-2", "bell", "logout-2"]);
 
 /** Solar Linear, 24px / 1.5px single-colour strokes. Visible text supplies the accessible name.
  * @param {string} name

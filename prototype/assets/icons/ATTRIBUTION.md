@@ -9,4 +9,4 @@ Icons by **480 Design**, used under **Creative Commons Attribution 4.0 Internati
 
 Local adaptations: stroke colour changed from `#1C274C` to `currentColor`; original paths grouped into a local SVG sprite. The active style is flat Linear, with 1.5-unit strokes and no duotone opacity. Icons are decorative companions to visible text. The earlier Line Duotone sprite remains as asset history and is no longer referenced by the UI.
 
-The application links to `credits.html` for visible attribution. No icon font, CDN or runtime package is loaded.
+Attribution is kept in this file, in the sprite's `<title>`, and in `credits.html` (served at `/credits.html`, not linked from the interface). No icon font, CDN or runtime package is loaded.

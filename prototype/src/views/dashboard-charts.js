@@ -129,8 +129,9 @@ export function countBars(rows, label, tone = "blue") {
   const max = Math.max(1, ...rows.map((r) => r.count));
   return html`<ul class="count-bars" aria-label="${label}">${rows.map((row) => html`<li>
     <div class="bar-label">${row.href ? html`<a href="${row.href}">${row.label}</a>` : html`<span>${row.label}</span>`}<strong>${row.count}</strong></div>
-    <svg viewBox="0 0 300 8" preserveAspectRatio="none" aria-hidden="true"><rect class="bar-track" width="300" height="8" rx="4" />
-      <rect class="bar-fill ${tone}" width="${row.count / max * 300}" height="8" rx="4" /></svg>
+    <svg class="lollipop" viewBox="0 0 300 16" aria-hidden="true"><line class="lollipop-track" x1="6" y1="8" x2="294" y2="8" />
+      <line class="lollipop-stem ${tone}" x1="6" y1="8" x2="${6 + row.count / max * 288}" y2="8" />
+      <circle class="lollipop-dot ${tone}" cx="${6 + row.count / max * 288}" cy="8" r="5" /></svg>
   </li>`)}</ul>`;
 }
 
@@ -138,4 +139,14 @@ export function countBars(rows, label, tone = "blue") {
 export function coverageMeter(value, total, label) {
   return html`<svg class="coverage-meter" viewBox="0 0 300 6" preserveAspectRatio="none" role="img" aria-label="${label}: ${value} of ${total} lines">
     <rect class="bar-track" width="300" height="6" rx="3" /><rect class="bar-fill blue" width="${total ? value / total * 300 : 0}" height="6" rx="3" /></svg>`;
+}
+
+/** @param {number} value @param {number} total @param {string} label */
+export function readinessGauge(value, total, label) {
+  const percent = total ? Math.round(value / total * 100) : null;
+  return html`<figure class="readiness-gauge"><svg viewBox="0 0 140 140" role="img" aria-label="${label}: ${total ? `${value} of ${total} lines, ${percent}%` : 'Not available'}">
+    <circle class="gauge-track" cx="70" cy="70" r="54" />
+    <circle class="gauge-fill" cx="70" cy="70" r="54" pathLength="100" stroke-dasharray="${percent ?? 0} 100" transform="rotate(-90 70 70)" />
+    <text class="gauge-value" x="70" y="77" text-anchor="middle">${percent === null ? '—' : `${percent}%`}</text>
+    </svg><figcaption><strong>${label}</strong><span>${value} of ${total} lines assigned</span></figcaption></figure>`;
 }
