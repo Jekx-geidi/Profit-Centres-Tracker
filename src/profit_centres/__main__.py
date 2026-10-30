@@ -236,6 +236,45 @@ def _add_inputs(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--fiscus", action="append", default=[], type=Path, metavar="CSV",
                         help="CSV downloaded from the Fiscus (WTW) export (repeatable). Card spend: never accounting expense")
 
+def _server_service():
+    """The shared read service, or (None, exit code) when it cannot start. Fails closed."""
+    try:
+        from profit_centres.server.config import ConfigError, ServerConfig
+        from profit_centres.server.service import ReadService
+        config = ServerConfig.from_env()
+        return ReadService(verifier=config.verifier(), connect=config.connect()), 0
+    except ImportError:
+        print('The server needs the auth and db extras: pip install -e ".[auth,db]"', file=sys.stderr)
+        return None, 2
+    except ConfigError as err:
+        print(f"Not started: {err}", file=sys.stderr)
+        return None, 2
+
+
+def cmd_serve_api(args) -> int:
+    service, code = _server_service()
+    if service is None:
+        return code
+    from profit_centres.server.http_api import make_http_server
+    # Loopback only: there is no TLS here. A deployment puts an approved TLS proxy in front (docs/AUTH.md section 6).
+    with make_http_server(service, args.port) as server:
+        print(f"Read-only API on http://127.0.0.1:{args.port}/api/v1/ (Ctrl+C to stop)", file=sys.stderr)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+    return 0
+
+
+def cmd_mcp(args) -> int:
+    service, code = _server_service()
+    if service is None:
+        return code
+    from profit_centres.server.config import mcp_token_source
+    from profit_centres.server.mcp_stdio import McpServer
+    McpServer(service, mcp_token_source()).serve()
+    return 0
+
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="profit_centres")
@@ -257,6 +296,10 @@ def main(argv: list[str] | None = None) -> int:
     review_db.add_argument("--month", required=True, help="month to report, YYYY-MM")
     review_db.add_argument("--out", type=Path, default=Path("outputs"))
 
+    api = sub.add_parser("serve-api", help="opt-in: read-only HTTP API on 127.0.0.1 (docs/AUTH.md)")
+    api.add_argument("--port", type=int, default=8780)
+    sub.add_parser("mcp", help="opt-in: read-only MCP server over stdio (docs/AUTH.md)")
+
     verify = sub.add_parser("verify-reference-pack", help="check the reference pack against its SHA-256 manifest")
     verify.add_argument("--manifest", type=Path, default=REFERENCE_PACK_MANIFEST)
 
@@ -268,6 +311,8 @@ def main(argv: list[str] | None = None) -> int:
         "load-db": cmd_load_db,
         "review-db": cmd_review_db,
         "verify-reference-pack": cmd_verify_reference_pack,
+        "serve-api": cmd_serve_api,
+        "mcp": cmd_mcp,
     }[args.command](args)
 
 
