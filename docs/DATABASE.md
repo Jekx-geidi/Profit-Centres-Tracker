@@ -1,6 +1,6 @@
 # Profit Centres: database foundation
 
-**Status:** 2026-10-29. Migrations 0001–0010, an opt-in loader (§9), a read-only database review (§10) and a security audit with fixes (§11), written and tested on a local, disposable PostgreSQL 16 only (15 untested locally; CI is set up for both). **Not deployed anywhere.** No Supabase project was created and no Geidi database was touched. The role model is **proposed** until Finance confirms who may do what.
+**Status:** 2026-10-30. Migrations 0001–0012, an opt-in loader (§9), a read-only database review (§10), a security audit with fixes (§11) and function search-path hardening (§12), tested on local, disposable PostgreSQL 15, 16 and 17 (CI runs all three). A Supabase **development** project exists (`geidi-profit-centres-dev`, PostgreSQL 17.11) with **0001–0011 applied** (§7). Migration 0012 (identity links for the API and MCP, [AUTH.md](AUTH.md)) is local only, pending approval; it has a tested rollback (`db/rollback/0012_identity_links.sql`) and a prepared, not yet run, DEV runbook ([AUTH_DEV_RUNBOOK.md](AUTH_DEV_RUNBOOK.md)). No data is loaded, no application is connected, and no other Geidi database was touched. The role model is **proposed** until Finance confirms who may do what.
 
 The offline CSV pipeline (`run`, `review`) does not use the database and is unchanged. `load-db` is the one explicit command that writes to it (§9).
 
@@ -156,7 +156,9 @@ Someone with no role sees nothing. Anonymous (`anon`) has no privilege at all on
 - **Not yet:** encryption beyond what the host provides; per-entity row restrictions (everyone with a role sees every entity); retention rules; rate limits. All need Finance and Wayne's input.
 - **Overlap checks** use triggers with advisory locks, which are correct for this workload but not a database constraint. A bulk load that bypasses triggers (as owner) could create overlaps.
 
-## 7. Applying to an approved Supabase development project (not done)
+## 7. Applying to an approved Supabase development project
+
+**State of `geidi-profit-centres-dev` (2026-10-30):** 0001–0011 applied. 0001–0009 went through Supabase's migration tool (listed in its migration history); 0010 and 0011 were run in the SQL editor, so only `profit_centres.schema_migrations` lists them. That table is the authority. Checked read-only after 0011: F1–F5 fixed (§11), all 29 functions pin their search path (§12), no function executable by PUBLIC, every table under RLS, decision chain intact. Security Advisor: one INFO, `trusted_claim_logins` has RLS and no policy, which is intended (owner-only). No data is loaded, no application is connected, and no role has been granted. Whether the schema is exposed to the Data API must be confirmed in the dashboard (Settings → API).
 
 Only after Paul or Nicko approve the location (§1) and Wayne reviews this design. Never against production, and never against Fiscus's project.
 
@@ -172,7 +174,7 @@ Only after Paul or Nicko approve the location (§1) and Wayne reviews this desig
    Or paste each file, in order, into the SQL editor. To use the Supabase CLI (`supabase db push`), copy the files into `supabase/migrations/` with timestamp prefixes, keeping the same order.
 4. **Check the result:**
    ```sql
-   select * from profit_centres.schema_migrations order by version;           -- 0001 … 0010
+   select * from profit_centres.schema_migrations order by version;           -- 0001 … 0011
    select relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = 'profit_centres' and c.relkind = 'r' and not c.relrowsecurity;  -- no rows
    select * from information_schema.role_table_grants
@@ -425,14 +427,15 @@ This is **tested behaviour of a proposed policy**: Finance has not confirmed the
 
 | Version | Status |
 |---|---|
-| 16.2 | **Tested locally**: every migration, the loader, reporting and the security suite |
+| 17.11 | **Tested locally** (Docker `postgres:17`, the same minor version as the Supabase development project): every migration, the loader, reporting and the security suite, 156 tests |
+| 16.2 | **Tested locally**: every migration, the loader, reporting and the security suite, 156 tests |
 | 15 | **Untested locally.** The download of PostgreSQL 15 binaries was not permitted on the workstation. The SQL uses nothing newer than 15 (`security_invoker` needs 15+, and a test requires at least 15). The CI job runs everything on 15 and 16, but has not run yet |
 
 ### CI requirements
 
 The `db-migrations` job runs:
 - the static, migration, loader, reporting and security tests;
-- on `postgres:15` and `postgres:16` service containers;
+- on `postgres:15`, `postgres:16` and `postgres:17` service containers;
 - with trust authentication, inside the job only.
 
 The tests create the logins they need: `authenticator`, `pc_pipeline` and the reader logins. No credentials are stored in the repo. The job fails if the database tests are skipped instead of run. **It has not run on Foundry**: that needs a push, and a runner that supports services.
@@ -444,7 +447,7 @@ The tests create the logins they need: `authenticator`, `pc_pipeline` and the re
 3. The owner creates the pipeline login and the reader logins (§9, §10) and grants finance, payment_approver, admin and pipeline. Admins grant only reviewer and cost_owner.
 4. Secrets for the owner, `authenticator`, the pipeline and the readers live in the approved vault, and are rotated.
 5. The schema stays unexposed to the Data API until reviewed.
-6. CI passes on both PostgreSQL versions.
+6. CI passes on every PostgreSQL version in the matrix.
 
 ### Remaining risks
 
@@ -455,4 +458,43 @@ The tests create the logins they need: `authenticator`, `pc_pipeline` and the re
 - There is no per-entity restriction.
 - The overlap checks are triggers, not constraints.
 - The payment-approval table is a placeholder.
-- The `pg_temp` placement and `SECURITY DEFINER` review were done by hand; no automated linter checks them.
+- The `SECURITY DEFINER` review was done by hand. Search paths are now checked automatically: a static test and a catalog test require every function to pin `search_path = profit_centres, pg_temp` (§12).
+
+## 12. Function search paths (0011)
+
+Supabase's Security Advisor flagged 19 functions (lint 0011, `function_search_path_mutable`); after 0010 it would be 20. These are the functions that run with the caller's rights and resolved names through the **caller's** `search_path`. The `SECURITY DEFINER` functions already pinned theirs.
+
+### Finding F6 (medium, fixed in 0011)
+
+`is_actor()` runs inside the row-level security policies. It called `lower()` unqualified. A caller who could create a function and set `search_path = <own schema>, pg_catalog` could replace `lower()` and make `is_actor()` true for every row.
+
+Reproduced on 0001–0010 (local PostgreSQL 16): cost owner sam saw **2** cost decisions (alex's too) instead of 1. After 0011: 1. On Supabase this needs a login that can create functions; the Data API cannot run DDL, so it was not exploitable through the app.
+
+### What 0011 does
+
+- Pins `search_path = profit_centres, pg_temp` on all 20 functions, by name, for review.
+- Ends with a check that aborts the migration if any function in the schema is still unpinned.
+- Re-runs the PUBLIC execute revoke (`ALTER FUNCTION` does not change privileges).
+
+Each function was checked before pinning:
+- every table, type and Profit Centres function it uses is written `profit_centres.<name>`;
+- every unqualified name is a `pg_catalog` built-in (`lower`, `now`, `to_jsonb`, `jsonb_*`, `sha256`, `encode`, `convert_to`, `to_char`, `hashtext`, `pg_advisory_xact_lock`, `sum`, `max`, `lag`, `left`);
+- `pg_catalog` is always searched first, so no resolution changes;
+- `pg_temp` is last, so temporary objects never shadow real ones.
+
+`cost_decision_hash` produces the same hash before and after; a test records decisions on 0001–0010, applies 0011 and verifies the chain.
+
+### Cost
+
+A function with `SET` cannot be inlined, and the setting is applied on every call. `is_actor` and `rule_covers` run once per row inside policies. That is acceptable at Profit Centres' volumes. If it ever matters, the alternative is to qualify every built-in as `pg_catalog.<name>` and pin `search_path = ''`.
+
+### Tests
+
+- `test_db_static.py::test_every_function_pins_its_search_path_by_the_last_migration`. It fails on 0001–0010 with exactly the 20 functions the advisor lists.
+- `test_db_security.py::test_every_function_pins_its_search_path` checks the live catalog.
+- `test_db_security.py::test_a_callers_search_path_cannot_hijack_a_policy_helper` is F6.
+- `test_db_security.py::test_decisions_recorded_before_0011_still_verify_after_it` checks the hash chain.
+
+### Not changed
+
+16 foreign keys have no covering index (performance advisor, informational). They are left until there is real load.

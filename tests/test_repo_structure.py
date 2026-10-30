@@ -13,7 +13,8 @@ ROOT = Path(__file__).parents[1]
 
 REQUIRED = (
     "README.md", "HANDOVER.md", "pyproject.toml", "geidi.yaml", ".env.example", ".gitignore", ".gitattributes",
-    ".gitlab-ci.yml", "docs/DATA_CONTRACT.md", "docs/RECONCILIATION_INTEGRATION.md", "docs/WTW_FISCUS_INTEGRATION.md", "docs/DATABASE.md",
+    ".gitlab-ci.yml", "docs/DATA_CONTRACT.md", "docs/RECONCILIATION_INTEGRATION.md", "docs/WTW_FISCUS_INTEGRATION.md", "docs/DATABASE.md", "docs/AUTH.md",
+    "docs/AUTH_DECISIONS.md", "docs/AUTH_DEV_RUNBOOK.md", "db/rollback/0012_identity_links.sql",
     "db/migrations/0001_foundation.sql", "db/seed/synthetic_seed.sql",
     "docs/PHASE_1_6A.md", "docs/UNIFIED_FINANCE_UI.md", "docs/FISCUS_INTEGRATION_BOUNDARIES.md",
     "prototype/index.html", "prototype/data/synthetic.json", "prototype/tools/build_data.py",
