@@ -37,7 +37,7 @@ export function renderShell(state, ui, content) {
   never saved or sent. The role switcher is not a sign-in and is not security.</div>
 <header class="top" data-nav-open="${ui.navOpen ? "true" : "false"}">
   <div class="brand"><button type="button" class="menu-toggle" data-action="toggle-nav" aria-expanded="${ui.navOpen ? "true" : "false"}"
-    aria-controls="main-nav" aria-label="Toggle navigation" title="${ui.navOpen ? "Close navigation" : "Open navigation"}">${icon("hamburger-menu")}</button><img class="logo logo-light" src="assets/profit-centres-logo-russo.svg" alt="Geidi Profit Centres" width="744" height="256"><img class="logo logo-dark" src="assets/profit-centres-logo-russo-dark.svg" alt="Geidi Profit Centres" width="744" height="256"></div>
+    aria-controls="main-nav" aria-label="Toggle navigation" title="${ui.navOpen ? "Close navigation" : "Open navigation"}">${icon("hamburger-menu")}</button><img class="logo" src="assets/profit-centres-logo.png" alt="Geidi Profit Centres" width="1916" height="661"></div>
   <div class="header-actions">
   <form class="controls" data-form="context" aria-label="Demonstration context">
     <label>Demo role (not a sign-in)
