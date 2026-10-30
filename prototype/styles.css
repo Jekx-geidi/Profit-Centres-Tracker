@@ -79,6 +79,7 @@ a { color: var(--accent); }
 main { padding: 28px 32px 48px; min-width: 0; max-width: 1540px; width: 100%; scroll-margin-top: 200px; }
 main:focus { outline: none; }
 .page-head { margin-bottom: 22px; }
+.page-head .page-eyebrow { margin: 0 0 6px; color: var(--accent); font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
 .page-head h1 { margin: 0; font-size: clamp(25px, 2.5vw, 34px); letter-spacing: -.035em; line-height: 1.1; }
 .page-head .sub { margin: 5px 0 0; }
 

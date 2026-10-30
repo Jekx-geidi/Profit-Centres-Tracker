@@ -1,6 +1,7 @@
 // @ts-check
 import { html } from "../html.js";
 import { ROLES } from "../roles.js";
+import { actor } from "../store.js";
 import { person } from "./ui.js";
 import { icon } from "./icons.js";
 
@@ -28,6 +29,7 @@ export function periodLabel(period) {
  */
 export function renderShell(state, ui, content) {
   const title = (ROUTES.find(([r]) => r === ui.route) ?? ROUTES[0])[1];
+  const firstName = state.data.people[actor(state) ?? ""]?.replace(/\(demo\)/gi, "").trim().split(/\s+/)[0] || "there";
   const owners = [...new Set(state.data.lines.map((l) => l.owner).filter(Boolean))].sort();
   return html`
 <a class="skip" href="#main">Skip to content</a>
@@ -58,7 +60,7 @@ export function renderShell(state, ui, content) {
     <a class="design-credits" href="credits.html">Design credits</a>
   </nav>
   <main id="main" tabindex="-1">
-    <div class="page-head"><h1>${title}</h1><p class="sub">${periodLabel(state.period)} · viewing as
+    <div class="page-head">${ui.route === "dashboard" ? html`<p class="page-eyebrow">${title}</p><h1>Welcome back, ${firstName}.</h1>` : html`<h1>${title}</h1>`}<p class="sub">${periodLabel(state.period)} · viewing as
       ${state.role === "cost_owner" ? person(state.data.people, state.owner) : ROLES[state.role].label}</p></div>
     ${content}
   </main>
