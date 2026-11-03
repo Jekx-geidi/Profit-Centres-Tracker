@@ -303,6 +303,26 @@ dialog::backdrop { background: rgba(20, 32, 46, .45); }
 .report-downloads h2 { margin: 0 0 6px; font-size: 20px; }
 .report-downloads p { margin: 0; font-size: 13px; color: var(--muted); }
 .report-downloads .actions { margin: 0; }
+.evidence-detail { display: grid; gap: 22px; }
+.evidence-overview { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 18px; border: 1px solid var(--blue-line); border-radius: 10px; background: var(--blue-wash); }
+.evidence-caption { margin: 0 0 6px; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .07em; color: var(--accent); }
+.evidence-overview h3 { margin: 0; font-size: 18px; overflow-wrap: anywhere; }
+.evidence-date { margin: 5px 0 0; font-size: 12px; color: var(--muted); }
+.evidence-amount { flex-shrink: 0; font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.evidence-section > h3 { margin: 0 0 12px; font-size: 14px; }
+.evidence-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 22px; margin: 0; }
+.evidence-facts > div { padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.evidence-facts dt { margin-bottom: 5px; font-size: 12px; }
+.evidence-facts dd { font-size: 14px; overflow-wrap: anywhere; }
+.evidence-payment { padding-top: 18px; border-top: 1px solid var(--line); }
+.evidence-payment .na { font-size: 13px; font-style: normal; }
+.evidence-access { padding: 14px 16px; background: var(--navy-wash); border-radius: 8px; }
+.evidence-access strong { font-size: 13px; }
+.evidence-access p { margin: 5px 0 0; font-size: 13px; line-height: 1.6; color: var(--muted); }
+@media (max-width: 480px) {
+  .evidence-overview { align-items: flex-start; flex-direction: column; gap: 12px; }
+  .evidence-facts { grid-template-columns: minmax(0, 1fr); }
+}
 .grid.report-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 20px; margin-bottom: 28px; }
 .report-summary > .card { padding: 24px; border-radius: 14px; border-top: 3px solid var(--blue-line); box-shadow: none; }
 .report-summary > .card:hover { border-color: var(--blue-line); box-shadow: none; }

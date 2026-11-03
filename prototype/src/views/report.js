@@ -63,17 +63,19 @@ export function renderEvidence(state, lineId) {
   const payments = state.data.bank.filter((b) => b.ledger_line_ids.includes(lineId));
   const finance = can(state.role, "read_card_and_bank_evidence");
   const runs = state.data.runs.filter((r) => r.line_ids.includes(lineId));
-  return html`<dl class="facts">
+  return html`<div class="evidence-detail">
+  <div class="evidence-overview"><div><p class="evidence-caption">Accounting expense</p><h3>${line.supplier}</h3><p class="evidence-date">${line.date}</p></div><div class="evidence-amount">${money(line.currency, formatCents(cents(line.amount)))}</div></div>
+  <section class="evidence-section" aria-labelledby="evidence-source-title"><h3 id="evidence-source-title">Source &amp; ownership</h3><dl class="facts evidence-facts">
     <div><dt>Accounting source</dt><dd>${line.source_system}:${line.source_id}, line ${line.line_index}</dd></div>
     <div><dt>Account code</dt><dd>${line.account_code}</dd></div>
     <div><dt>Amount</dt><dd>${money(line.currency, formatCents(cents(line.amount)))}${line.withholding_tax !== "0" && line.withholding_tax !== "0.00"
       ? html` <span class="sub">(withholding tax ${line.withholding_tax} held separately)</span>` : ""}</dd></div>
     <div><dt>Owner evidence</dt><dd>${line.owner_evidence ?? "No owner"}${line.owner_confidence ? ` (${line.owner_confidence} confidence)` : ""}</dd></div>
     <div><dt>Imported by</dt><dd>${runs.map((r) => r.id).join(", ") || "—"} (stored once)</dd></div>
-  </dl>
-  <h3>Payment evidence</h3>
+  </dl></section>
+  <section class="evidence-section evidence-payment" aria-labelledby="evidence-payment-title"><h3 id="evidence-payment-title">Payment evidence</h3>
   ${finance ? (payments.length ? html`<ul>${payments.map((b) => html`<li>${b.key}: ${b.class.replaceAll("_", " ")} on ${b.date}
       (${money(b.currency, formatCents(cents(b.amount)))}) <span class="sub">evidence, not a second expense</span></li>`)}</ul>`
       : html`<p class="na">No bank line has been matched to this document.</p>`)
-    : html`<p class="na">Not available to your role: bank and card evidence is visible to Finance only.</p>`}`;
+    : html`<div class="evidence-access"><strong>Finance access required</strong><p>Not available to your role: bank and card evidence is visible to Finance only.</p></div>`}</section></div>`;
 }
