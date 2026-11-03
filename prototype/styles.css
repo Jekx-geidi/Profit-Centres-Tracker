@@ -31,6 +31,17 @@
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
+/* Quiet scrollbars follow the workspace palette while remaining easy to grab. */
+:root { --scroll-track: #edf3f7; --scroll-thumb: #a1b8ca; --scroll-hover: #668ca9; }
+:root[data-theme="dark"] { --scroll-track: #0b1722; --scroll-thumb: #38586e; --scroll-hover: #638ca6; }
+* { scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) var(--scroll-track); }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: var(--scroll-track); }
+::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border: 3px solid var(--scroll-track); border-radius: 999px; min-height: 40px; }
+::-webkit-scrollbar-thumb:hover { background: var(--scroll-hover); }
+::-webkit-scrollbar-corner { background: var(--scroll-track); }
+::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+@media (forced-colors: active) { * { scrollbar-color: auto; } }
 body { margin: 0; background: linear-gradient(135deg, var(--page-start) 0%, var(--bg) 55%, var(--page-end) 100%); color: var(--ink); font: 15px/1.5 "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; font-optical-sizing: auto; }
 a { color: var(--accent); }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
