@@ -23,15 +23,15 @@ export function renderReport(state, downloadable = true) {
 
   return html`
 ${downloadable ? html`<section class="report-downloads" aria-labelledby="download-title"><div><h2 id="download-title">Download your report</h2><p>${state.period} · Data visible to your current role. Currency totals remain separate.</p></div><div class="actions"><button type="button" data-action="download-report" data-format="xlsx">Download Excel (.xlsx)</button><button type="button" class="secondary" data-action="download-report" data-format="csv">Download CSV</button><button type="button" class="secondary" data-action="download-report" data-format="html">Download full report</button></div></section>` : ""}
-<div class="grid">
+<div class="grid report-summary">
   ${card("Expense totals by currency", currencyTotals(lines), "r-tot")}
   ${card("Approval progress", html`<p class="big">${decided} <span class="of">of ${c.total}</span></p>
     <p>lines approved, rejected or covered by a standing rule.</p>
-    <ul class="plain">${Object.entries(counts).sort().map(([k, n]) => html`<li>${k}: <strong>${n}</strong></li>`)}</ul>`, "r-app")}
+    <ul class="plain report-status-list">${Object.entries(counts).sort().map(([k, n]) => html`<li><span>${k}</span><strong>${n}</strong></li>`)}</ul>`, "r-app")}
   ${card("Outstanding exceptions", html`<ul class="plain">${EXCEPTION_VIEWS.filter(([, , f]) => f).map(([k, label, f]) =>
     html`<li><a href="#/exceptions" data-action="tab-link" data-tab="${k}">${label}</a>: <strong>${state.exceptions.filter((x) => f(x) && x.status !== "resolved").length}</strong></li>`)}</ul>`, "r-exc")}
-  ${card("Completeness", html`<p>Owner: ${c.owned} of ${c.total} · Cost centre: ${c.centred} of ${c.total}</p>
-    <ul class="small">${completeness(state.data, state.period, lines).map((w) => html`<li>${w}</li>`)}</ul>`, "r-comp")}
+  ${card("Completeness", html`<div class="report-coverage"><div><span>Accountable owner</span><strong>${c.owned}<small> / ${c.total}</small></strong></div><div><span>Approved cost centre</span><strong>${c.centred}<small> / ${c.total}</small></strong></div></div>
+    <details class="report-quality-notes"><summary>Data quality notes (${completeness(state.data, state.period, lines).length})</summary><ul class="small">${completeness(state.data, state.period, lines).map((w) => html`<li>${w}</li>`)}</ul></details>`, "r-comp")}
 </div>
 <section aria-labelledby="h-vals"><h2 id="h-vals">Not available, unknown and zero are different</h2>
   ${table("How values are shown", ["Shown as", "Means", "Example this month"], [
